@@ -1,0 +1,89 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Bangla Limitless: আসল ম্যাপ</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;font-family:sans-serif;touch-action:none;user-select:none}canvas{display:block}
+.p{position:fixed;background:#0b5d46;color:#fff;border:2px solid #fff;border-radius:6px;padding:6px}
+button{font-size:18px;width:56px;height:50px;background:#c8102e;color:#fff;border:2px solid #fff;border-radius:8px}
+#pad,#act{position:fixed;bottom:24px;display:flex;gap:5px}#pad{left:8px}#act{right:8px}a{color:#fff}</style></head><body>
+<div class="p" style="left:8px;top:8px"><select id="sel"><option value="meherpur">মেহেরপুর</option><option value="chuadanga">চুয়াডাঙ্গা</option><option value="lalbagh">ঢাকা: লালবাগ</option><option value="dhaka-west">ঢাকা: পশ্চিম</option></select> <a href="index.html">৬৪ জেলা</a><div id="msg"></div></div>
+<canvas id="mini" class="p" width="140" height="140" style="right:8px;top:8px;padding:0"></canvas>
+<div style="position:fixed;bottom:2px;width:100%;text-align:center;font-size:11px">© OpenStreetMap contributors</div>
+<div id="pad"><button data-k="a">◀</button><button data-k="w">▲</button><button data-k="s">▼</button><button data-k="d">▶</button></div><div id="act"><button data-k="f">গাড়ি</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+const MAPS='maps/'; // Hugging Face-এ রাখলে এখানে সেই ঠিকানা দিন
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(R.domElement);
+const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.5,800);onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};
+const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),$=i=>document.getElementById(i);
+const SPEC={police:[Math.PI/2,5.4,'omar','পুলিশ পিকআপ'],bus:[0,11,'family','হানিফ বাস'],truck:[0,8,'rumi','ট্রাক']},TPL={};
+function fit(o,ry,size,tall){o.rotation.y=ry;o.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o),d=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),k=size/(tall?d.y:d.z),g=new THREE.Group(),w=new THREE.Group();o.position.set(-c.x,-b.min.y,-c.z);w.add(o);w.scale.setScalar(k);g.add(w);g.W=d.x*k;g.L=d.z*k;return g}
+function vehicle(t){const g=new THREE.Group(),m=TPL[t];g.add(m.clone());g.t=t;g.L=m.L;g.W=m.W;g.driver=true;return g}
+const hero=new THREE.Group(),bones=[];
+function setupHero(sc0){sc0.updateMatrixWorld(true);const at=n=>sc0.getObjectByName('mixamorig'+n),y=n=>at(n).getWorldPosition(new THREE.Vector3()).y,foot=y('LeftToe_End'),k=1.8/(y('HeadTop_End')-foot);
+ sc0.traverse(o=>{if(o.isMesh)o.frustumCulled=false});const w=new THREE.Group();sc0.position.y-=foot;w.add(sc0);w.scale.setScalar(k);hero.add(w);
+ [['LeftUpLeg',.55,0],['RightUpLeg',-.55,0],['LeftLeg',.35,1],['RightLeg',-.35,1],['LeftArm',-.4,0],['RightArm',.4,0]].forEach(([n,a,knee])=>{const b=at(n),p=b.parent.getWorldQuaternion(new THREE.Quaternion());bones.push({b,a,knee,p,inv:p.clone().invert(),rest:b.quaternion.clone()})})}
+const AX=new THREE.Vector3(1,0,0),Q=new THREE.Quaternion();
+function walkHero(ph,on){bones.forEach(o=>{const v=on?Math.sin(ph):0;Q.setFromAxisAngle(AX,o.knee?Math.max(0,v*o.a/Math.abs(o.a))*.8:-v*o.a);o.b.quaternion.copy(o.inv).multiply(Q).multiply(o.p).multiply(o.rest)})}
+let npc=[],people=[],train=null,rail=null,wk=0,T=0;
+function path(a){const p=pts(a),len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+p[i].distanceTo(p[i-1]));return{p,len,L:len[len.length-1]}}
+function at(q,s){let i=1;while(i<q.p.length-1&&q.len[i]<s)i++;const a=q.p[i-1],b=q.p[i],k=Math.max(0,Math.min(1,(s-q.len[i-1])/(q.len[i]-q.len[i-1]||1)));return{x:a.x+(b.x-a.x)*k,z:a.y+(b.y-a.y)*k,h:Math.atan2(b.x-a.x,b.y-a.y)}}
+function chain(list){const l=list.map(a=>a.slice()),same=(a,i,b,j)=>Math.hypot(a[i]-b[j],a[i+1]-b[j+1])<1;let c=l.shift(),found=true;while(found){found=false;for(let i=0;i<l.length;i++){const b=l[i],e=c.length-2;if(same(c,e,b,0)){c=c.concat(b.slice(2));found=true}else if(same(c,0,b,b.length-2)){c=b.concat(c.slice(2));found=true}if(found){l.splice(i,1);break}}}return c}
+function actors(x,z){people=[];npc=[];const near=data.r.filter(a=>a[0]>=5).map(a=>({w:a[0],...path(a.slice(1))})).filter(q=>q.L>60).sort((a,b)=>Math.hypot(a.p[0].x-x,a.p[0].y-z)-Math.hypot(b.p[0].x-x,b.p[0].y-z));
+ near.slice(0,9).forEach((q,i)=>{const v=vehicle(['police','bus','truck'][i%3]);v.q=q;v.s=Math.min(q.L/2,15+i*3);v.dir=1;sc.add(v);npc.push(v);drive(v,0)});
+ rail=null;train=null;if(data.t.length){rail=path(chain(data.t));train=[...Array(6)].map((_,i)=>{const c=TPL[i?'coach':'loco'].clone();sc.add(c);return c})}}
+function drive(v,dt){if(v.free)return;const q=v.q,p=at(q,v.s),h=v.dir>0?p.h:p.h+Math.PI,fx=Math.sin(h),fz=Math.cos(h),o=q.w/4;
+ const ahead=(t,l,w)=>{const dx=t.x-v.position.x,dz=t.z-v.position.z,a=dx*fx+dz*fz;return a>0&&a<v.L/2+l&&Math.abs(dx*fz-dz*fx)<v.W/2+w};
+ const stop=(!driving&&ahead(me.position,5,.8))||npc.some(u=>u!=v&&Math.cos(u.rotation.y-h)>.5&&ahead(u.position,u.L/2+2,.2));
+ if(!stop){v.s+=v.dir*7*dt;if(v.s>q.L){v.s=q.L;v.dir=-1}if(v.s<0){v.s=0;v.dir=1}}
+ v.position.set(p.x+fz*o,0,p.z-fx*o);v.rotation.y=h}
+const local=(v,x,z)=>{const dx=x-v.position.x,dz=z-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);return[Math.abs(dx*a+dz*c),Math.abs(dx*c-dz*a)]};
+let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0;
+const S=200,key=(x,z)=>Math.floor(x/S)+','+Math.floor(z/S);
+const tile=(x,z)=>tiles[key(x,z)]||(tiles[key(x,z)]={v:[],c:[],b:[]});
+const col=new THREE.Color;
+function tri(t,a,b,c,hex){col.set(hex);t.v.push(...a,...b,...c);for(let i=0;i<3;i++)t.c.push(col.r,col.g,col.b)}
+function quad(t,a,b,c,d,h){tri(t,a,b,c,h);tri(t,a,c,d,h)}
+const pts=(a,s=0)=>{const o=[];for(let i=s;i<a.length;i+=2)o.push(new THREE.Vector2(a[i],a[i+1]));return o};
+function flat(p,y,hex){const t=tile(p[0].x,p[0].y);THREE.ShapeUtils.triangulateShape(p,[]).forEach(f=>tri(t,...f.map(i=>[p[i].x,y,p[i].y]),hex))}
+function line(p,w,y,hex){for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],d=b.clone().sub(a),L=d.length();if(!L)continue;const n=new THREE.Vector2(-d.y,d.x).multiplyScalar(w/2/L),e=d.multiplyScalar(Math.min(w/3,L)/L),A=a.clone().sub(e),B=b.clone().add(e),t=tile((a.x+b.x)/2,(a.y+b.y)/2);
+ quad(t,[A.x+n.x,y,A.y+n.y],[B.x+n.x,y,B.y+n.y],[B.x-n.x,y,B.y-n.y],[A.x-n.x,y,A.y-n.y],hex)}}
+function build(){
+ data.w.forEach(a=>flat(pts(a),.05,'#3b8fc0'));data.l.forEach(a=>line(pts(a),8,.04,'#3b8fc0'));
+ data.r.forEach((a,i)=>line(pts(a,1),a[0],.1+(i%9)*.003,a[0]<3?'#9a8a6a':'#4a4b50'));
+ data.t.forEach(a=>{line(pts(a),4,.14,'#5a4a3a');line(pts(a),1.6,.16,'#aaaaaa')});
+ data.b.forEach((a,i)=>{const p=pts(a,1),h=3.2*(a[0]||1+(i*7%3==0)),c=['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'][i%6],t=tile(p[0].x,p[0].y);
+  p.forEach((q,j)=>{const n=p[(j+1)%p.length];quad(t,[q.x,0,q.y],[n.x,0,n.y],[n.x,h,n.y],[q.x,h,q.y],c)});flat(p,h,i%3?'#8d8f93':'#9a5540');t.b.push(p)});
+ for(const k in tiles){const t=tiles[k],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(t.v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(t.c,3));g.computeVertexNormals();t.m=new THREE.Mesh(g,mat);[t.x,t.z]=k.split(',').map(n=>(+n+.5)*S);sc.add(t.m)}}
+function inPoly(p,x,z){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.y>z)!=(b.y>z)&&x<(b.x-a.x)*(z-a.y)/(b.y-a.y)+a.x)c=!c}return c}
+function blocked(x,z){for(const dx of[-60,0,60])for(const dz of[-60,0,60]){const t=tiles[key(x+dx,z+dz)];if(t&&t.b.some(p=>inPoly(p,x,z)))return true}return false}
+function box(g,hex,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:hex}));m.position.set(x,y,z);g.add(m)}
+async function load(name){ready=false;const id=++job;$('msg').textContent='ম্যাপ লোড হচ্ছে…';
+ let d;try{const r=await fetch(MAPS+name+'.json');if(!r.ok)throw 0;d=await r.json()}catch(e){$('msg').textContent='ম্যাপ ফাইল পাওয়া যায়নি: maps/'+name+'.json';return}
+ if(id!=job)return;data=d;tiles={};sc=new THREE.Scene();sc.background=new THREE.Color('#9fd0e8');sc.fog=new THREE.Fog('#9fd0e8',150,480);
+ sc.add(new THREE.HemisphereLight(0xffffff,0x55663a,.95));const s=new THREE.DirectionalLight(0xfff0cc,.45);s.position.set(1,2,1);sc.add(s);
+ const g=new THREE.Mesh(new THREE.PlaneGeometry(6e4,6e4),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));g.rotation.x=-Math.PI/2;sc.add(g);build();
+ let best,bd=1e18;data.r.forEach(a=>{if(a[0]<3)return;for(let i=1;i<a.length-2;i+=2){const q=a[i]**2+a[i+1]**2;if(q<bd){bd=q;best=[a[i],a[i+1],Math.atan2(a[i+2]-a[i],a[i+3]-a[i+1])]}}});
+  me=hero;sc.add(me);me.visible=true;[me.position.x,me.position.z,yaw]=best;driving=null;actors(best[0],best[1]);spd=0;ready=true;$('msg').textContent='গাড়ির কাছে গিয়ে F বা “গাড়ি” চাপুন'}
+const K={},km={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'};
+function press(k){if(k!='f'||!ready)return;const p=me.position;if(driving){const d=driving.W/2+1,x=driving.position.x+Math.cos(yaw)*d,z=driving.position.z-Math.sin(yaw)*d;p.copy(driving.position);if(!blocked(x,z))p.set(x,0,z);driving=null;me.visible=true;spd=0;return}
+ const v=npc.find(v=>{const[a,b]=local(v,p.x,p.z);return a<v.L/2+2.5&&b<v.W/2+2.5});if(!v)return;
+ if(v.driver){const m=TPL[SPEC[v.t][2]].clone(),a=v.rotation.y,d=v.W/2+1;m.position.set(v.position.x+Math.cos(a)*d,0,v.position.z-Math.sin(a)*d);m.rotation.y=a+Math.PI/2;m.age=0;sc.add(m);people.push(m);v.driver=false}
+ v.free=true;driving=v;yaw=v.rotation.y;spd=0;me.visible=false}
+const kk=e=>km[e.key]||e.code.replace('Key','').toLowerCase();onkeydown=e=>{const k=kk(e);if(!e.repeat)press(k);K[k]=1;if(km[e.key])e.preventDefault()};onkeyup=e=>K[kk(e)]=0;
+document.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>{press(k);K[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>K[k]=0});
+$('sel').onchange=e=>{e.target.blur();load(e.target.value)};
+const mc=$('mini').getContext('2d');
+function mini(p){mc.fillStyle='#7cc36a';mc.fillRect(0,0,140,140);mc.strokeStyle='#333';mc.beginPath();for(const a of data.r){if(Math.abs(a[1]-p.x)>500||Math.abs(a[2]-p.z)>500)continue;for(let i=1;i<a.length;i+=2)mc[i>1?'lineTo':'moveTo'](70+(a[i]-p.x)*.35,70+(a[i+1]-p.z)*.35)}mc.stroke();mc.fillStyle='#e01030';mc.fillRect(66,66,8,8)}
+const clock=new THREE.Clock;let n=0;
+(function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);if(!ready)return;
+ const o=driving||me,f=(K.w?1:0)-(K.s?1:0),turn=(K.a?1:0)-(K.d?1:0);
+ if(driving){spd+=f*14*dt;spd*=1-(f?.5:2)*dt;yaw+=turn*dt*1.6*Math.max(-1,Math.min(1,spd/6))}else{spd=f*5;yaw+=turn*dt*2.4}
+ const x=o.position.x+Math.sin(yaw)*spd*dt,z=o.position.z+Math.cos(yaw)*spd*dt,r=driving?driving.L/2:.4,s=Math.sign(spd);
+ if(blocked(x+Math.sin(yaw)*r*s,z+Math.cos(yaw)*r*s)||npc.some(v=>{if(v==driving)return false;const[a,b]=local(v,x,z);return a<v.L/2+(driving?driving.L/2:.6)&&b<v.W/2+(driving?driving.W/2:.4)&&Math.hypot(x-v.position.x,z-v.position.z)<Math.hypot(o.position.x-v.position.x,o.position.z-v.position.z)}))spd=0;else{o.position.x=x;o.position.z=z}
+ o.rotation.y=yaw;const p=o.position;T+=dt;if(!driving){wk+=Math.abs(spd)*dt;walkHero(wk*2.2,!!spd)}
+ npc.forEach(v=>drive(v,dt));people.forEach(m=>{m.age+=dt;m.rotation.x=m.age<1.2?-1.4*Math.min(1,m.age*3):0;if(m.age>1.6&&m.age<7)m.translateZ(2*dt)});
+ if(train){const h=(T*18)%(rail.L+110);train.forEach((c,i)=>{const d=h-(i?i*18.3-.5:0),q=at(rail,d);c.visible=d>0&&d<rail.L;c.position.set(q.x,.2,q.z);c.rotation.y=q.h})}
+for(const k in tiles){const t=tiles[k];t.m.visible=Math.hypot(t.x-p.x,t.z-p.z)<550}
+ const b=driving?driving.L+8:6;cam.position.set(p.x-Math.sin(yaw)*b,driving?6:4,p.z-Math.cos(yaw)*b);cam.lookAt(p.x,1.5,p.z);if(!(n++%6))mini(p);R.render(sc,cam)})();
+$('msg').textContent='মডেল লোড হচ্ছে…';{const L=new THREE.GLTFLoader;Promise.all(['police','bus','truck','loco','coach','omar','family','rumi','hero'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
+ if(n=='hero')return setupHero(g.scene);const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}))).then(()=>load('meherpur')).catch(e=>$('msg').textContent='মডেল লোড হয়নি')}
+</script></body></html>
