@@ -38,7 +38,7 @@ function drive(v,dt){if(v.free)return;const q=v.q,p=at(q,v.s),h=v.dir>0?p.h:p.h+
 const local=(v,x,z)=>{const dx=x-v.position.x,dz=z-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);return[Math.abs(dx*a+dz*c),Math.abs(dx*c-dz*a)]};
 let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0;
 const S=200,key=(x,z)=>Math.floor(x/S)+','+Math.floor(z/S);
-const tile=(x,z)=>tiles[key(x,z)]||(tiles[key(x,z)]={v:[],c:[],b:[]});
+const tile=(x,z)=>tiles[key(x,z)]||(tiles[key(x,z)]={v:[],c:[],b:[],objs:[]});
 const col=new THREE.Color;
 function tri(t,a,b,c,hex){col.set(hex);t.v.push(...a,...b,...c);for(let i=0;i<3;i++)t.c.push(col.r,col.g,col.b)}
 function quad(t,a,b,c,d,h){tri(t,a,b,c,h);tri(t,a,c,d,h)}
@@ -46,11 +46,14 @@ const pts=(a,s=0)=>{const o=[];for(let i=s;i<a.length;i+=2)o.push(new THREE.Vect
 function flat(p,y,hex){const t=tile(p[0].x,p[0].y);THREE.ShapeUtils.triangulateShape(p,[]).forEach(f=>tri(t,...f.map(i=>[p[i].x,y,p[i].y]),hex))}
 function line(p,w,y,hex){for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],d=b.clone().sub(a),L=d.length();if(!L)continue;const n=new THREE.Vector2(-d.y,d.x).multiplyScalar(w/2/L),e=d.multiplyScalar(Math.min(w/3,L)/L),A=a.clone().sub(e),B=b.clone().add(e),t=tile((a.x+b.x)/2,(a.y+b.y)/2);
  quad(t,[A.x+n.x,y,A.y+n.y],[B.x+n.x,y,B.y+n.y],[B.x-n.x,y,B.y-n.y],[A.x-n.x,y,A.y-n.y],hex)}}
+function putHouse(model,p,w,d){const o=model.clone(true);o.updateMatrixWorld(true);let bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());if(!sz.x||!sz.y||!sz.z)return null;const target=w/d,normal=sz.x/sz.z,rotated=sz.z/sz.x;if(Math.abs(Math.log(rotated/target))<Math.abs(Math.log(normal/target)))o.rotation.y=Math.PI/2;o.updateMatrixWorld(true);bb.setFromObject(o);sz=bb.getSize(new THREE.Vector3());const k=Math.min(w*.86/sz.x,d*.86/sz.z);const center=bb.getCenter(new THREE.Vector3());o.position.set(-center.x*k,-bb.min.y*k,-center.z*k);o.scale.setScalar(k);const xs=p.map(q=>q.x),zs=p.map(q=>q.y),g=new THREE.Group();g.position.set((Math.min(...xs)+Math.max(...xs))/2,0,(Math.min(...zs)+Math.max(...zs))/2);g.add(o);return g}
 function build(){
  data.w.forEach(a=>flat(pts(a),.05,'#3b8fc0'));data.l.forEach(a=>line(pts(a),8,.04,'#3b8fc0'));
  data.r.forEach((a,i)=>line(pts(a,1),a[0],.1+(i%9)*.003,a[0]<3?'#9a8a6a':'#4a4b50'));
  data.t.forEach(a=>{line(pts(a),4,.14,'#5a4a3a');line(pts(a),1.6,.16,'#aaaaaa')});
- data.b.forEach((a,i)=>{const p=pts(a,1),h=3.2*(a[0]||1+(i*7%3==0)),c=['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'][i%6],t=tile(p[0].x,p[0].y);
+ data.b.forEach((a,i)=>{const p=pts(a,1),xs=p.map(q=>q.x),zs=p.map(q=>q.y),w=Math.max(...xs)-Math.min(...xs),d=Math.max(...zs)-Math.min(...zs),area=w*d,t=tile(p[0].x,p[0].y),models=['colorful_house','modern_house','apartment_building'];
+  if(area>=35&&area<=500&&w>=4&&d>=4&&i%337===0){const name=models[(Math.floor(i/337))%models.length],model=TPL[name];if(model){const house=putHouse(model,p,w,d);if(house){sc.add(house);t.objs.push(house);t.b.push(p);return}}}
+  const h=3.2*(a[0]||1+(i*7%3==0)),c=['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'][i%6];
   p.forEach((q,j)=>{const n=p[(j+1)%p.length];quad(t,[q.x,0,q.y],[n.x,0,n.y],[n.x,h,n.y],[q.x,h,q.y],c)});flat(p,h,i%3?'#8d8f93':'#9a5540');t.b.push(p)});
  for(const k in tiles){const t=tiles[k],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(t.v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(t.c,3));g.computeVertexNormals();t.m=new THREE.Mesh(g,mat);[t.x,t.z]=k.split(',').map(n=>(+n+.5)*S);sc.add(t.m)}}
 function inPoly(p,x,z){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.y>z)!=(b.y>z)&&x<(b.x-a.x)*(z-a.y)/(b.y-a.y)+a.x)c=!c}return c}
@@ -82,8 +85,8 @@ const clock=new THREE.Clock;let n=0;
  o.rotation.y=yaw;const p=o.position;T+=dt;if(!driving){wk+=Math.abs(spd)*dt;walkHero(wk*2.2,!!spd)}
  npc.forEach(v=>drive(v,dt));people.forEach(m=>{m.age+=dt;m.rotation.x=m.age<1.2?-1.4*Math.min(1,m.age*3):0;if(m.age>1.6&&m.age<7)m.translateZ(2*dt)});
  if(train){const h=(T*18)%(rail.L+110);train.forEach((c,i)=>{const d=h-(i?i*18.3-.5:0),q=at(rail,d);c.visible=d>0&&d<rail.L;c.position.set(q.x,.2,q.z);c.rotation.y=q.h})}
-for(const k in tiles){const t=tiles[k];t.m.visible=Math.hypot(t.x-p.x,t.z-p.z)<550}
+for(const k in tiles){const t=tiles[k];t.m.visible=Math.hypot(t.x-p.x,t.z-p.z)<550;t.objs.forEach(o=>o.visible=t.m.visible)}
  const b=driving?driving.L+8:6;cam.position.set(p.x-Math.sin(yaw)*b,driving?6:4,p.z-Math.cos(yaw)*b);cam.lookAt(p.x,1.5,p.z);if(!(n++%6))mini(p);R.render(sc,cam)})();
-$('msg').textContent='মডেল লোড হচ্ছে…';{const L=new THREE.GLTFLoader;Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','hero'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
- if(n=='hero')return setupHero(g.scene);const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}))).then(()=>load('meherpur')).catch(e=>$('msg').textContent='মডেল লোড হয়নি')}
+$('msg').textContent='মডেল লোড হচ্ছে…';{const L=new THREE.GLTFLoader;Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','hero','colorful_house','modern_house','apartment_building'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
+ if(n=='hero')return setupHero(g.scene);if(['colorful_house','modern_house','apartment_building'].includes(n)){TPL[n]=g.scene;return}const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}).catch(e=>{if(['colorful_house','modern_house','apartment_building'].includes(n)){console.warn('Building model failed:',n,e);return}throw e}))).then(()=>load('meherpur')).catch(e=>$('msg').textContent='মডেল লোড হয়নি')}
 </script></body></html>
