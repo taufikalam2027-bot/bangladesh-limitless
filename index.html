@@ -57,7 +57,7 @@ function strip(a,b,w,c,y){const dx=b.x-a.x,dz=b.z-a.z;const o=box(sc,c,(a.x+b.x)
 const done={};D.forEach((a,i)=>D.map((b,j)=>[Math.hypot(a.x-b.x,a.z-b.z),j]).sort((p,q)=>p[0]-q[0]).slice(1,4).forEach(([_,j])=>{const k=[i,j].sort().join();if(!done[k]){done[k]=1;strip(a,D[j],9,0x55565a,.12)}}));
 
 function label(p,t,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle='#0b5d46';g.fillRect(0,0,512,96);g.fillStyle='#fff';g.font='700 46px "Hind Siliguri",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,256,50,500);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.position.set(x,y,z);s.scale.set(16,3,1);p.add(s)}
-const SPEC={police:[Math.PI/2,5.4,'omar','পুলিশ পিকআপ'],bus:[0,11,'family','হানিফ বাস'],truck:[0,8,'rumi','ট্রাক']},TPL={};
+const SPEC={police:[Math.PI/2,5.4,'omar','পুলিশ পিকআপ'],bus:[0,11,'family','হানিফ বাস'],truck:[0,8,'rumi','ট্রাক'],golden_bus:[0,11,'family','গোল্ডেন বাস'],orange_passenger_bus:[0,11,'family','অরেঞ্জ বাস'],red_passenger_bus:[0,11,'family','রেড বাস'],royal_express_bus:[0,11,'family','রয়েল এক্সপ্রেস']},TPL={};
 function fit(o,ry,size,tall){o.rotation.y=ry;o.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o),d=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),k=size/(tall?d.y:d.z),g=new THREE.Group(),w=new THREE.Group();o.position.set(-c.x,-b.min.y,-c.z);w.add(o);w.scale.setScalar(k);g.add(w);g.W=d.x*k;g.L=d.z*k;return g}
 function vehicle(t){const g=new THREE.Group(),m=TPL[t];g.add(m.clone());g.t=t;g.L=m.L;g.W=m.W;g.driver=true;return g}
 const hero=new THREE.Group(),bones=[];
@@ -100,8 +100,8 @@ function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];
  landmark(g,d);label(g,d.n+' জেলা',0,16,-8);sc.add(g);return g}
 
 const towns=new Map,me=hero,npc=[],people=[];sc.add(me);let driving=null,yaw=Math.PI/2,spd=0,cur=D[0],T=0,walk=0,hawker;
-const names={police:SPEC.police[3],bus:SPEC.bus[3],truck:SPEC.truck[3]};
-function spawn(){['police','bus','truck','police','bus','truck','police','bus','truck'].forEach((t,i)=>{const v=vehicle(t);v.ns=i<5;v.dir=i%2?1:-1;v.home=[-95,-80,-20,30,75,-75,-30,35,85][i];v.v=8+i%3*2;sc.add(v);npc.push(v)});
+const names={police:SPEC.police[3],bus:SPEC.bus[3],truck:SPEC.truck[3],golden_bus:SPEC.golden_bus[3],orange_passenger_bus:SPEC.orange_passenger_bus[3],red_passenger_bus:SPEC.red_passenger_bus[3],royal_express_bus:SPEC.royal_express_bus[3]};
+function spawn(){['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','police','bus','truck','golden_bus','red_passenger_bus','royal_express_bus'].forEach((t,i)=>{const v=vehicle(t);v.ns=i<6;v.dir=i%2?1:-1;v.home=[-105,-85,-65,-45,-25,0,25,50,75,100,-100,-50,50][i];v.v=8+i%3*2;sc.add(v);npc.push(v)});
  hawker=TPL.cha.clone();label(hawker,'চা ওয়ালা',0,2.6,0);hawker.children[hawker.children.length-1].scale.set(2.6,.5,1);sc.add(hawker)}
 function go(d){cur=d;driving=null;me.visible=true;me.position.set(d.x+9,0,d.z+9);yaw=Math.PI/2;people.splice(0).forEach(p=>sc.remove(p));npc.forEach(v=>{v.free=false;v.driver=true;v.o=v.home})}
 function drive(v,i,dt){if(v.free)return;let stop=false;const h=v.ns?(v.dir>0?0:Math.PI):v.dir*Math.PI/2,x=cur.x+(v.ns?v.dir*3:v.o),z=cur.z+(v.ns?v.o:-v.dir*3),fx=Math.sin(h),fz=Math.cos(h);
@@ -143,6 +143,6 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||m
  $('d').textContent=cur.n+' জেলা';$('h').textContent='ঐতিহাসিক স্থান: '+cur.l;
  const closed=towns.get(cur)&&towns.get(cur).closed;$('m').textContent=gate?'রেল গেট বন্ধ, ট্রেন যাচ্ছে':driving?names[driving.t]+', গতি '+Math.abs(spd*3|0):closed?'ট্রেন আসছে, গেট পড়েছে':'গাড়ির কাছে গিয়ে F বা “গাড়ি” চাপুন';
  drawMap(p);R.render(sc,cam);requestAnimationFrame(loop)}
-document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).then(()=>{$('d').textContent='লোড হচ্ছে…';const L=new THREE.GLTFLoader;return Promise.all(['police','bus','truck','loco','coach','omar','family','rumi','cha','hero'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
+document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).then(()=>{$('d').textContent='লোড হচ্ছে…';const L=new THREE.GLTFLoader;return Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','cha','hero'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
  if(n=='hero')return setupHero(g.scene);const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)})))}).then(()=>{spawn();go(D[0]);loop()}).catch(e=>{$('d').textContent='মডেল লোড হয়নি';$('h').textContent=String(e.message||e)});
 </script></body></html>
