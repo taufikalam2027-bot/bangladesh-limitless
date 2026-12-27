@@ -75,14 +75,29 @@ function landmark(g,d){const x=42,z=60;box(g,0xb5a27a,x,.3,z,34,.6,28);
  else{m(CG,g,0x3b8fc0,x,.7,z,13,.2,11);for(let i=0;i<5;i++)m(SG,g,0x2f6b35,x-14+i*7,3+i%3*2,z+12,6,8+i%3*3,6)}
  label(g,d.l,x,21,z)}
 
+const HOUSE_MODELS=['colorful_house','modern_house','apartment_building'];
+function addTownHouse(parent,name,x,z,w,depth){
+ const src=TPL[name];if(!src)return false;
+ const model=src.clone(true);model.updateMatrixWorld(true);
+ let bounds=new THREE.Box3().setFromObject(model),dims=bounds.getSize(new THREE.Vector3());
+ if(!dims.x||!dims.y||!dims.z)return false;
+ const ratio=w/depth,normal=dims.x/dims.z,rotated=dims.z/dims.x;
+ if(Math.abs(Math.log(rotated/ratio))<Math.abs(Math.log(normal/ratio)))model.rotation.y=Math.PI/2;
+ model.updateMatrixWorld(true);bounds.setFromObject(model);dims=bounds.getSize(new THREE.Vector3());
+ const scale=Math.min(w*.9/dims.x,depth*.9/dims.z),center=bounds.getCenter(new THREE.Vector3());
+ model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);model.scale.setScalar(scale);
+ const anchor=new THREE.Group();anchor.position.set(x,0,z);anchor.add(model);parent.add(anchor);return true
+}
 function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
  box(g,0x45464a,0,.15,0,230,.1,12);box(g,0x45464a,0,.16,0,10,.1,230);for(let i=-110;i<=110;i+=10){box(g,0xffffff,i,.22,0,4,.02,.3)}
- const big=d.n=='ঢাকা'||d.n=='চট্টগ্রাম';
+ const big=d.n=='ঢাকা'||d.n=='চট্টগ্রাম';let houseIndex=0;
  for(let x=-95;x<=95;x+=17)for(let z of[-88,-70,-16,18,54,75,93]){if(Math.abs(x)<13||(x>20&&x<66&&z>40&&z<80))continue;const k=r(),px=x+r()*3,pz=z+r()*3;
   if(d.n=='ঢাকা'&&z==18&&Math.abs(x)<100){}
-  if(k<.55){const w=7+r()*4,h=big?8+r()*22:3+r()*(r()<.3?9:2),c=[0xe9d8b4,0xd98c6a,0x9fc7b5,0xf0e6e0,0xb8c4dd][r()*5|0];box(g,c,px,h/2,pz,w,h,8);
-   if(h<6){const t=m(KG,g,r()<.5?0x8fa3ad:0x9a4b35,px,h+1.5,pz,w*.78,3,6.4);t.rotation.y=Math.PI/4}else{box(g,0x777777,px,h+.3,pz,w+.5,.5,8.5);m(CG,g,0x222222,px+2,h+1.5,pz,1,2,1);for(let y=2.5;y<h-1;y+=3)box(g,0x34495e,px,y,pz+(z>0?-4.05:4.05),w*.8,1.3,.1)}
-   box(g,0x5a3a22,px,1,pz+(z>0?-4.1:4.1),1.4,2,.15);g.boxes.push([px,pz,w/2+.6,4.6])}
+  if(k<.55){const w=7+r()*4,h=big?8+r()*22:3+r()*(r()<.3?9:2),c=[0xe9d8b4,0xd98c6a,0x9fc7b5,0xf0e6e0,0xb8c4dd][r()*5|0],modelName=HOUSE_MODELS[Math.floor(houseIndex/3)%3],use3D=houseIndex%3===0&&addTownHouse(g,modelName,px,pz,w,8);houseIndex++;
+   if(!use3D){box(g,c,px,h/2,pz,w,h,8);
+    if(h<6){const t=m(KG,g,r()<.5?0x8fa3ad:0x9a4b35,px,h+1.5,pz,w*.78,3,6.4);t.rotation.y=Math.PI/4}else{box(g,0x777777,px,h+.3,pz,w+.5,.5,8.5);m(CG,g,0x222222,px+2,h+1.5,pz,1,2,1);for(let y=2.5;y<h-1;y+=3)box(g,0x34495e,px,y,pz+(z>0?-4.05:4.05),w*.8,1.3,.1)}
+    box(g,0x5a3a22,px,1,pz+(z>0?-4.1:4.1),1.4,2,.15)}
+   g.boxes.push([px,pz,w/2+.6,4.6])}
   else if(k<.68){m(CG,g,0x8a7a50,px,.2,pz,7.5,.3,7);m(CG,g,0x3b8fc0,px,.3,pz,6.3,.3,5.8)}
   else for(let i=0;i<3;i++){const tx=px-5+i*5,tz=pz+r()*8-4,palm=r()<.35,h=palm?9:4;m(CG,g,0x6b4a2b,tx,h/2,tz,.4,h,.4);m(SG,g,0x2f6b35,tx,h+1,tz,palm?2.6:2.8,palm?1:2.8,palm?2.6:2.8)}}
  // bazaar stalls
@@ -143,6 +158,9 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||m
  $('d').textContent=cur.n+' জেলা';$('h').textContent='ঐতিহাসিক স্থান: '+cur.l;
  const closed=towns.get(cur)&&towns.get(cur).closed;$('m').textContent=gate?'রেল গেট বন্ধ, ট্রেন যাচ্ছে':driving?names[driving.t]+', গতি '+Math.abs(spd*3|0):closed?'ট্রেন আসছে, গেট পড়েছে':'গাড়ির কাছে গিয়ে F বা “গাড়ি” চাপুন';
  drawMap(p);R.render(sc,cam);requestAnimationFrame(loop)}
-document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).then(()=>{$('d').textContent='লোড হচ্ছে…';const L=new THREE.GLTFLoader;return Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','cha','hero'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
- if(n=='hero')return setupHero(g.scene);const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)})))}).then(()=>{spawn();go(D[0]);loop()}).catch(e=>{$('d').textContent='মডেল লোড হয়নি';$('h').textContent=String(e.message||e)});
+document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).then(()=>{$('d').textContent='লোড হচ্ছে…';const L=new THREE.GLTFLoader;return Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','cha','hero','colorful_house','modern_house','apartment_building'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
+ if(n=='hero')return setupHero(g.scene);
+ if(HOUSE_MODELS.includes(n)){TPL[n]=g.scene;return}
+ const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)
+}).catch(e=>{if(HOUSE_MODELS.includes(n)){console.warn('Optional building model failed:',n,e);return}throw e})))}).then(()=>{spawn();go(D[0]);loop()}).catch(e=>{$('d').textContent='মডেল লোড হয়নি';$('h').textContent=String(e.message||e)});
 </script></body></html>
