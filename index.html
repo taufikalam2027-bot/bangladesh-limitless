@@ -137,7 +137,7 @@ function addStation(g){
  label(g,'রেলওয়ে স্টেশন',sx+43,12,-110);
  label(g,'যাত্রী ওঠানামা',sx-30,3,-61);
 }
-function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;g.stationStopX=-100;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
+function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;g.stationStopX=-180;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
  box(g,0x45464a,0,.15,0,230,.1,12);box(g,0x45464a,0,.16,0,10,.1,230);for(let i=-110;i<=110;i+=10){box(g,0xffffff,i,.22,0,4,.02,.3)}
  const big=d.n=='ঢাকা'||d.n=='চট্টগ্রাম';let houseIndex=0;
  for(let x=-95;x<=95;x+=17)for(let z of[-88,-70,-16,18,54,75,93]){if(Math.abs(x)<13||(x>20&&x<66&&z>40&&z<80))continue;const k=r(),px=x+r()*3,pz=z+r()*3;
