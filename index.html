@@ -88,6 +88,36 @@ function addTownHouse(parent,name,x,z,w,depth){
  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);model.scale.setScalar(scale);
  const anchor=new THREE.Group();anchor.position.set(x,0,z);anchor.add(model);parent.add(anchor);return true
 }
+function addRailJungle(g,r){
+ const trunkGeo=new THREE.CylinderGeometry(.28,.48,1,6);
+ const crownGeo=new THREE.ConeGeometry(1,1,7);
+ const trunkMat=mat(0x59402b),crownMat=mat(0x245b32);
+ const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,104);
+ const crowns=new THREE.InstancedMesh(crownGeo,crownMat,104);
+ const dummy=new THREE.Object3D();let n=0;
+ // Four dense tree rows alongside the railway; keep the station and gate approaches open.
+ for(const side of [-1,1])for(let row=0;row<2;row++)for(let x=-145;x<=145;x+=11){
+  const xx=x+(r()-.5)*5,zz=-48+side*(13+row*7)+(r()-.5)*3;
+  if(Math.abs(xx)<42)continue;
+  const h=7+r()*7,rad=2.5+r()*2.2;
+  dummy.position.set(xx,h/2,zz);dummy.scale.set(1,h,1);dummy.rotation.y=r()*Math.PI;dummy.updateMatrix();trunks.setMatrixAt(n,dummy.matrix);
+  dummy.position.set(xx,h+rad*1.1,zz);dummy.scale.set(rad,rad*1.8,rad);dummy.rotation.y=r()*Math.PI;dummy.updateMatrix();crowns.setMatrixAt(n,dummy.matrix);n++;
+ }
+ trunks.count=n;crowns.count=n;trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;
+ g.add(trunks,crowns);
+}
+function addStation(g){
+ // Platform, canopy, station room and a clearly marked passenger boarding area.
+ box(g,0xb9b9ad,0,.55,-59,82,1.1,10);
+ box(g,0x777777,0,1.2,-59,82,.25,10.5);
+ box(g,0xd2d2c8,43,4,-73,20,8,13);
+ box(g,0x8d3d2c,43,8.2,-73,21,.6,14);
+ box(g,0x5c3525,43,2.2,-66.3,3.2,4.4,.25);
+ for(let x=-32;x<=32;x+=16){box(g,0x555555,x,5,-58, .7,8,.7);box(g,0x8c3028,x,9,-58,16,.5,11)}
+ box(g,0xc8102e,0,9,-58,82,.6,12);
+ label(g,'রেলওয়ে স্টেশন',43,12,-73);
+ label(g,'যাত্রী ওঠানামা',0,3,-58);
+}
 function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
  box(g,0x45464a,0,.15,0,230,.1,12);box(g,0x45464a,0,.16,0,10,.1,230);for(let i=-110;i<=110;i+=10){box(g,0xffffff,i,.22,0,4,.02,.3)}
  const big=d.n=='ঢাকা'||d.n=='চট্টগ্রাম';let houseIndex=0;
@@ -103,7 +133,7 @@ function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];
  // bazaar stalls
  for(let i=0;i<6;i++){const x=-70+i*7;box(g,0x7a5230,x,1,9,4,2,2.5);box(g,[0xc8102e,0x1f7a4d,0xe8a317][i%3],x,3.4,9,5,.3,3.6)}label(g,'বাজার',-52,7,9);
  // railway + gate
- for(let x=-150;x<=150;x+=3)box(g,0x4a3525,x,.24,-48,.8,.15,4);[-49.3,-46.7].forEach(z=>box(g,0x9aa0a6,0,.4,z,300,.2,.25));
+ for(let x=-150;x<=150;x+=3)box(g,0x4a3525,x,.24,-48,.8,.15,4);[-49.3,-46.7].forEach(z=>box(g,0x9aa0a6,0,.4,z,300,.2,.25));addRailJungle(g,r);addStation(g);
  g.gates=[-55,-41].map((z,i)=>{const a=new THREE.Group();a.position.set(i?6:-6,2,z);box(g,0x333333,i?6:-6,1,z,.6,2,.6);for(let k=0;k<6;k++)box(a,k%2?0xffffff:0xc8102e,(i?-1:1)*(k*2+1),0,0,2,.35,.35);a.dir=i?-1:1;g.add(a);return a});
  const tr=new THREE.Group();for(let i=0;i<6;i++){const c=TPL[i?'coach':'loco'].clone();c.rotation.y=Math.PI/2;c.position.set(i?-(i*18.3-.5):0,.4,-48);tr.add(c)}g.add(tr);g.train=tr;
  if(d.n=='ঢাকা'){ // flyover and metro
@@ -114,7 +144,7 @@ function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];
   const mt=new THREE.Group();for(let i=0;i<4;i++){box(mt,0xe8ecef,-i*11,15.5,-28,10.5,3,3.4);box(mt,0xc8102e,-i*11,14.8,-28,10.6,.5,3.5)}g.add(mt);g.metro=mt}
  landmark(g,d);label(g,d.n+' জেলা',0,16,-8);sc.add(g);return g}
 
-const towns=new Map,me=hero,npc=[],people=[];sc.add(me);let driving=null,yaw=Math.PI/2,spd=0,cur=D[0],T=0,walk=0,hawker;
+const towns=new Map,me=hero,npc=[],people=[];sc.add(me);let driving=null,trainRole=null,yaw=Math.PI/2,spd=0,cur=D[0],T=0,walk=0,hawker;
 const names={police:SPEC.police[3],bus:SPEC.bus[3],truck:SPEC.truck[3],golden_bus:SPEC.golden_bus[3],orange_passenger_bus:SPEC.orange_passenger_bus[3],red_passenger_bus:SPEC.red_passenger_bus[3],royal_express_bus:SPEC.royal_express_bus[3]};
 function spawn(){['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','police','bus','truck','golden_bus','red_passenger_bus','royal_express_bus'].forEach((t,i)=>{const v=vehicle(t);v.ns=i<6;v.dir=i%2?1:-1;v.home=[-105,-85,-65,-45,-25,0,25,50,75,100,-100,-50,50][i];v.v=8+i%3*2;sc.add(v);npc.push(v)});
  hawker=TPL.cha.clone();label(hawker,'চা ওয়ালা',0,2.6,0);hawker.children[hawker.children.length-1].scale.set(2.6,.5,1);sc.add(hawker)}
@@ -127,7 +157,28 @@ function drive(v,i,dt){if(v.free)return;let stop=false;const h=v.ns?(v.dir>0?0:M
  if(!stop){v.o+=v.dir*v.v*dt;if(Math.abs(v.o)>112)v.o=-112*v.dir}
  v.position.set(cur.x+(v.ns?v.dir*3:v.o),0,cur.z+(v.ns?v.o:-v.dir*3));v.rotation.y=h}
 const sel=document.getElementById('sel');D.forEach((d,i)=>sel.add(new Option(d.n,i)));sel.onchange=()=>{go(D[sel.value]);sel.blur()};
-const K={},press=k=>{if(k!='f')return;const p=me.position;if(driving){const s=driving.W/2+1.2;p.set(driving.position.x+Math.cos(yaw)*s,driving.position.y,driving.position.z-Math.sin(yaw)*s);driving=null;me.visible=true;return}
+function findTrainAccess(p){
+ let engine=null,coach=null,engineDist=1e9,coachDist=1e9;
+ towns.forEach(g=>{
+  const tr=g.train,baseX=g.position.x+tr.position.x,baseZ=g.position.z-48;
+  const ex=baseX+8,ez=baseZ+4,ed=Math.hypot(p.x-ex,p.z-ez);
+  if(g.trainAtStation&&ed<engineDist){engineDist=ed;engine={town:g,x:ex,z:ez,d:ed}}
+  tr.children.forEach((c,i)=>{if(i===0)return;const cx=baseX+c.position.x,cz=baseZ+4,cd=Math.hypot(p.x-cx,p.z-cz);if(cd<coachDist){coachDist=cd;coach={town:g,x:cx,z:cz,localX:c.position.x,d:cd}}});
+ });
+ return {engine:engine&&engineDist<13?engine:null,coach:coach&&coachDist<10?coach:null};
+}
+function leaveTrain(){
+ const g=trainRole.town,tr=g.train;
+ if(trainRole.type==='driver')me.position.set(g.position.x+tr.position.x+8,0,g.position.z-42);
+ else me.position.set(g.position.x+tr.position.x+trainRole.localX,0,g.position.z-42);
+ me.visible=true;trainRole=null;spd=0;yaw=Math.PI/2;
+}
+const K={},press=k=>{if(k!='f')return;const p=me.position;
+ if(trainRole){leaveTrain();return}
+ const access=findTrainAccess(p);
+ if(access.engine){trainRole={type:'driver',town:access.engine.town};me.visible=false;spd=0;return}
+ if(access.coach){trainRole={type:'passenger',town:access.coach.town,localX:access.coach.localX};me.visible=false;spd=0;return}
+ if(driving){const s=driving.W/2+1.2;p.set(driving.position.x+Math.cos(yaw)*s,driving.position.y,driving.position.z-Math.sin(yaw)*s);driving=null;me.visible=true;return}
  const v=npc.find(v=>{const dx=p.x-v.position.x,dz=p.z-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);return Math.abs(dx*a+dz*c)<v.L/2+2.5&&Math.abs(dx*c-dz*a)<v.W/2+2.5});if(!v)return;
  if(v.driver){const m=TPL[SPEC[v.t][2]].clone(),a=v.rotation.y,s=v.W/2+1;m.position.set(v.position.x+Math.cos(a)*s,v.position.y,v.position.z-Math.sin(a)*s);m.rotation.y=a+Math.PI/2;m.age=0;sc.add(m);people.push(m);v.driver=false}
  v.free=true;driving=v;yaw=v.rotation.y;spd=0;me.visible=false};
@@ -140,23 +191,41 @@ const $=id=>document.getElementById(id);
 function ramp(x,z,y){const d=cur.n=='ঢাকা'?towns.get(cur):null;if(!d)return 0;const lx=x-d.d.x,a=Math.abs(lx);if(Math.abs(z-d.d.z-32)>4.5||a>100)return 0;const h=a<60?8:8*(100-a)/40;return h-y<1.5?h:0}
 const clock=new THREE.Clock;
 function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||me,f=(K.w?1:0)-(K.s?1:0),turn=(K.a?1:0)-(K.d?1:0);
- if(driving){spd+=f*30*dt;spd*=1-(f?.6:2.5)*dt;yaw+=turn*dt*1.7*Math.max(-1,Math.min(1,spd/10))}else{spd=f*(f>0?11:5);yaw+=turn*dt*2.6}
+ if(trainRole){spd=trainRole.type==='driver'?((K.w?1:0)-(K.s?1:0))*22:0}else if(driving){spd+=f*30*dt;spd*=1-(f?.6:2.5)*dt;yaw+=turn*dt*1.7*Math.max(-1,Math.min(1,spd/10))}else{spd=f*(f>0?11:5);yaw+=turn*dt*2.6}
  let nx=o.position.x+Math.sin(yaw)*spd*dt,nz=o.position.z+Math.cos(yaw)*spd*dt;
  const tn=towns.get(cur);let hit=!inside(nx,nz),gate=false;
  if(tn){const lx=nx-cur.x,lz=nz-cur.z,pz=o.position.z-cur.z;if(o.position.y<2&&tn.boxes.some(b=>Math.abs(lx-b[0])<b[2]&&Math.abs(lz-b[1])<b[3]))hit=true;
   if(tn.closed&&Math.abs(lx)<8&&[-55,-41].some(g=>(pz-g)*(lz-g)<=0))gate=hit=true}
  npc.forEach(v=>{if(v==driving||Math.abs(o.position.y-v.position.y)>2)return;const dx=nx-v.position.x,dz=nz-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);if(Math.abs(dx*a+dz*c)<v.L/2+(driving?driving.L/2:.6)&&Math.abs(dx*c-dz*a)<v.W/2+(driving?driving.W/2:.4)&&Math.hypot(dx,dz)<Math.hypot(o.position.x-v.position.x,o.position.z-v.position.z))hit=true});
  if(tn){const tx=tn.train.position.x,lx=nx-cur.x;if(o.position.y<2&&Math.abs(nz-cur.z+48)<2.6&&lx<tx+10&&lx>tx-102)hit=true}
- if(hit)spd=0;else{o.position.x=nx;o.position.z=nz}o.position.y=ramp(o.position.x,o.position.z,o.position.y);o.rotation.y=yaw;
- if(driving)me.position.copy(o.position);else{walk+=Math.abs(spd)*dt;walkHero(walk*2.2,!!spd)}
+ if(trainRole){/* train role positions are updated with the train below */}else if(hit)spd=0;else{o.position.x=nx;o.position.z=nz}if(!trainRole)o.position.y=ramp(o.position.x,o.position.z,o.position.y);o.rotation.y=yaw;
+ if(trainRole){walkHero(walk*2.2,false)}else if(driving)me.position.copy(o.position);else{walk+=Math.abs(spd)*dt;walkHero(walk*2.2,!!spd)}
  const p=o.position;let best=1e9;D.forEach(d=>{const k=Math.hypot(d.x-p.x,d.z-p.z);if(k<best){best=k;cur=d}if(k<500&&!towns.has(d))towns.set(d,town(d));else if(k>650&&towns.has(d)){sc.remove(towns.get(d));towns.delete(d)}});
- towns.forEach(g=>{const x=(T*26)%640-240;g.train.position.x=x;g.train.children.forEach(c=>c.visible=Math.abs(x+c.position.x)<165);g.closed=x>-90&&x<112;g.gates.forEach(a=>{const goal=g.closed?0:a.dir*1.4;a.rotation.z+=(goal-a.rotation.z)*Math.min(1,dt*3)});if(g.metro)g.metro.position.x=Math.sin(T*.25)*100+15});
+ towns.forEach(g=>{
+ const phase=T%40;let x;
+ if(trainRole&&trainRole.town===g&&trainRole.type==='driver'){
+  const throttle=(K.w?1:0)-(K.s?1:0);x=g.train.position.x+throttle*22*dt;
+  x=THREE.MathUtils.clamp(x,-230,230);g.trainAtStation=false;
+ }else{
+  x=phase<14?-224+phase*16:phase<20?0:(phase-20)*16;
+  g.trainAtStation=phase>=14&&phase<20;
+ }
+ g.train.position.x=x;g.train.children.forEach(c=>c.visible=Math.abs(x+c.position.x)<165);
+ g.closed=x>-90&&x<112;g.gates.forEach(a=>{const goal=g.closed?0:a.dir*1.4;a.rotation.z+=(goal-a.rotation.z)*Math.min(1,dt*3)});
+ if(g.metro)g.metro.position.x=Math.sin(T*.25)*100+15;
+ if(trainRole&&trainRole.town===g){
+  const local=trainRole.type==='driver'?8:trainRole.localX;
+  me.position.set(g.position.x+x+local,0,g.position.z+(trainRole.type==='driver'?-44:-44));
+ }
+});
  npc.forEach((v,i)=>drive(v,i,dt));
  people.forEach(m=>{m.age+=dt;m.rotation.x=m.age<1.2?-1.4*Math.min(1,m.age*3):0;if(m.age>1.6&&m.age<7)m.translateZ(2*dt)});
  const hx=Math.sin(T*.035)*65;hawker.position.set(cur.x+hx,Math.abs(Math.sin(T*5))*.05,cur.z-7.6);hawker.rotation.y=Math.cos(T*.035)>0?Math.PI/2:-Math.PI/2;
- const back=driving?driving.L+9:6;cam.position.lerp(new THREE.Vector3(p.x-Math.sin(yaw)*back,p.y+(driving?8:3.8),p.z-Math.cos(yaw)*back),cam.position.distanceTo(p)>100?1:.15);cam.lookAt(p.x,p.y+2,p.z);
+ const back=trainRole?(trainRole.type==='driver'?16:12):driving?driving.L+9:6;cam.position.lerp(new THREE.Vector3(p.x-Math.sin(yaw)*back,p.y+(trainRole?7:driving?8:3.8),p.z-Math.cos(yaw)*back),cam.position.distanceTo(p)>100?1:.15);cam.lookAt(p.x,p.y+2,p.z);
  $('d').textContent=cur.n+' জেলা';$('h').textContent='ঐতিহাসিক স্থান: '+cur.l;
- const closed=towns.get(cur)&&towns.get(cur).closed;$('m').textContent=gate?'রেল গেট বন্ধ, ট্রেন যাচ্ছে':driving?names[driving.t]+', গতি '+Math.abs(spd*3|0):closed?'ট্রেন আসছে, গেট পড়েছে':'গাড়ির কাছে গিয়ে F বা “গাড়ি” চাপুন';
+ const closed=towns.get(cur)&&towns.get(cur).closed;const access=trainRole?null:findTrainAccess(p);
+ $('m').textContent=trainRole?(trainRole.type==='driver'?'ট্রেন চালাচ্ছেন — ▲ এগোবে, ▼ থামাবে; F চাপলে নামবেন':'ট্রেনে যাত্রী — F চাপলে নামবেন'):gate?'রেল গেট বন্ধ, ট্রেন যাচ্ছে':driving?names[driving.t]+', গতি '+Math.abs(spd*3|0):access?.engine?'ইঞ্জিনের সামনে F চাপুন — চালক হোন':access?.coach?'বগির পাশে F চাপুন — যাত্রী হোন':closed?'ট্রেন স্টেশনে থামছে':'গাড়ি বা ট্রেনের কাছে গিয়ে F চাপুন';
+ const actionButton=document.querySelector('#act button');actionButton.textContent=trainRole?'নামুন':access?.engine?'চালক':access?.coach?'যাত্রী':'F';
  drawMap(p);R.render(sc,cam);requestAnimationFrame(loop)}
 document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).then(()=>{$('d').textContent='লোড হচ্ছে…';const L=new THREE.GLTFLoader;return Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','cha','hero','colorful_house','modern_house','apartment_building'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
  if(n=='hero')return setupHero(g.scene);
