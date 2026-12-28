@@ -137,8 +137,34 @@ function addStation(g){
  label(g,'রেলওয়ে স্টেশন',sx+43,12,-110);
  label(g,'যাত্রী ওঠানামা',sx-30,3,-61);
 }
+function roadSeg(g,x1,z1,x2,z2,w=10){
+ const dx=x2-x1,dz=z2-z1;
+ const o=box(g,0x45464a,(x1+x2)/2,.15,(z1+z2)/2,Math.hypot(dx,dz),.1,w);
+ o.rotation.y=Math.atan2(-dz,dx);
+}
+function addTownRoadLoop(g){
+ // Rounded outer loop; the four connections to the main roads form T-junctions.
+ const pts=[[150,-190],[-260,-190]];
+ const arc=(cx,cz,a0,a1)=>{
+  const step=a1>a0?15:-15;
+  for(let a=a0+step;step>0?a<=a1:a>=a1;a+=step){
+   const q=a*Math.PI/180;pts.push([cx+40*Math.cos(q),cz+40*Math.sin(q)]);
+  }
+ };
+ arc(-260,-150,-90,-180);pts.push([-300,150]);
+ arc(-260,150,180,90);pts.push([150,190]);
+ arc(150,150,90,0);pts.push([190,-150]);
+ arc(150,-150,0,-90);
+ for(let i=0;i<pts.length-1;i++)roadSeg(g,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],10);
+ // Dashed centre markings around the loop.
+ for(let x=-250;x<=140;x+=18){box(g,0xffffff,x,.22,-190,4,.02,.25);box(g,0xffffff,x,.22,190,4,.02,.25)}
+ for(let z=-130;z<=130;z+=18){box(g,0xffffff,-300,.22,z,.25,.02,4);box(g,0xffffff,190,.22,z,.25,.02,4)}
+}
 function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;g.stationStopX=-180;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
- box(g,0x45464a,0,.15,0,230,.1,12);box(g,0x45464a,0,.16,0,10,.1,230);for(let i=-110;i<=110;i+=10){box(g,0xffffff,i,.22,0,4,.02,.3)}
+ // Keep the original road axes and widths, extending them out to the outer T-junction loop.
+ roadSeg(g,-300,0,190,0,12);roadSeg(g,0,-190,0,190,10);addTownRoadLoop(g);
+ for(let x=-280;x<=180;x+=10)box(g,0xffffff,x,.22,0,4,.02,.3);
+ for(let z=-180;z<=180;z+=10)box(g,0xffffff,0,.22,z,.3,.02,4);
  const big=d.n=='ঢাকা'||d.n=='চট্টগ্রাম';let houseIndex=0;
  for(let x=-95;x<=95;x+=17)for(let z of[-88,-70,-16,18,54,75,93]){if(Math.abs(x)<13||(x>20&&x<66&&z>40&&z<80))continue;const k=r(),px=x+r()*3,pz=z+r()*3;
   if(d.n=='ঢাকা'&&z==18&&Math.abs(x)<100){}
