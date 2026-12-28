@@ -229,7 +229,7 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||m
   const stop=g.stationStopX;x=phase<14?-224+(stop+224)*(phase/14):phase<20?stop:stop+(224-stop)*((phase-20)/20);
   g.trainAtStation=phase>=14&&phase<20;
  }
- g.train.position.x=x;g.train.children.forEach(c=>c.visible=Math.abs(x+c.position.x)<165);
+ g.train.position.x=x;g.train.children.forEach(c=>c.visible=Math.abs(x+c.position.x)<235);
  g.closed=x>-90&&x<112;g.gates.forEach(a=>{const goal=g.closed?0:a.dir*1.4;a.rotation.z+=(goal-a.rotation.z)*Math.min(1,dt*3)});
  if(g.metro)g.metro.position.x=Math.sin(T*.25)*100+15;
  if(trainRole&&trainRole.town===g){
