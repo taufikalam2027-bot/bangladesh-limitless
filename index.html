@@ -116,7 +116,7 @@ function addRailJungle(g,r){
  // Four dense tree rows alongside the railway; keep the station and gate approaches open.
  for(const side of [-1,1])for(let row=0;row<2;row++)for(let x=-145;x<=145;x+=11){
   const xx=x+(r()-.5)*5,zz=-48+side*(13+row*7)+(r()-.5)*3;
-  if(xx>-105&&xx<65)continue;
+  if(xx>-210&&xx<-25)continue;
   const h=7+r()*7,rad=2.5+r()*2.2;
   dummy.position.set(xx,h/2,zz);dummy.scale.set(1,h,1);dummy.rotation.y=r()*Math.PI;dummy.updateMatrix();trunks.setMatrixAt(n,dummy.matrix);
   dummy.position.set(xx,h+rad*1.1,zz);dummy.scale.set(rad,rad*1.8,rad);dummy.rotation.y=r()*Math.PI;dummy.updateMatrix();crowns.setMatrixAt(n,dummy.matrix);n++;
@@ -125,18 +125,19 @@ function addRailJungle(g,r){
  g.add(trunks,crowns);
 }
 function addStation(g){
- // Keep the station building well away from the road; the platform stays beside the railway.
- box(g,0xb9b9ad,-30,.55,-62,130,1.1,10);
- box(g,0x777777,-30,1.2,-62,130,.25,10.5);
- box(g,0xd2d2c8,43,4,-91,20,8,13);
- box(g,0x8d3d2c,43,8.2,-91,21,.6,14);
- box(g,0x5c3525,43,2.2,-84.3,3.2,4.4,.25);
- for(let x=-88;x<=24;x+=16){box(g,0x555555,x,5,-61, .7,8,.7);box(g,0x8c3028,x,9,-61,16,.5,11)}
- box(g,0xc8102e,-30,9,-61,130,.6,12);
- label(g,'রেলওয়ে স্টেশন',43,12,-91);
- label(g,'যাত্রী ওঠানামা',0,3,-61);
+ // Platform and station building are placed fully to the left of the village road.
+ const sx=g.stationStopX;
+ box(g,0xb9b9ad,sx-30,.55,-62,130,1.1,10);
+ box(g,0x777777,sx-30,1.2,-62,130,.25,10.5);
+ box(g,0xd2d2c8,sx+43,4,-110,20,8,13);
+ box(g,0x8d3d2c,sx+43,8.2,-110,21,.6,14);
+ box(g,0x5c3525,sx+43,2.2,-103.3,3.2,4.4,.25);
+ for(let x=sx-88;x<=sx+24;x+=16){box(g,0x555555,x,5,-61,.7,8,.7);box(g,0x8c3028,x,9,-61,16,.5,11)}
+ box(g,0xc8102e,sx-30,9,-61,130,.6,12);
+ label(g,'রেলওয়ে স্টেশন',sx+43,12,-110);
+ label(g,'যাত্রী ওঠানামা',sx-30,3,-61);
 }
-function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
+function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;g.stationStopX=-100;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
  box(g,0x45464a,0,.15,0,230,.1,12);box(g,0x45464a,0,.16,0,10,.1,230);for(let i=-110;i<=110;i+=10){box(g,0xffffff,i,.22,0,4,.02,.3)}
  const big=d.n=='ঢাকা'||d.n=='চট্টগ্রাম';let houseIndex=0;
  for(let x=-95;x<=95;x+=17)for(let z of[-88,-70,-16,18,54,75,93]){if(Math.abs(x)<13||(x>20&&x<66&&z>40&&z<80))continue;const k=r(),px=x+r()*3,pz=z+r()*3;
@@ -151,7 +152,7 @@ function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];
  // bazaar stalls
  for(let i=0;i<6;i++){const x=-70+i*7;box(g,0x7a5230,x,1,9,4,2,2.5);box(g,[0xc8102e,0x1f7a4d,0xe8a317][i%3],x,3.4,9,5,.3,3.6)}label(g,'বাজার',-52,7,9);
  // railway + gate
- for(let x=-150;x<=150;x+=3)box(g,0x4a3525,x,.24,-48,.8,.15,4);[-49.3,-46.7].forEach(z=>box(g,0x9aa0a6,0,.4,z,300,.2,.25));addRailJungle(g,r);addStation(g);
+ for(let x=-270;x<=270;x+=3)box(g,0x4a3525,x,.24,-48,.8,.15,4);[-49.3,-46.7].forEach(z=>box(g,0x9aa0a6,0,.4,z,540,.2,.25));addRailJungle(g,r);addStation(g);
  g.gates=[-55,-41].map((z,i)=>{const a=new THREE.Group();a.position.set(i?6:-6,2,z);box(g,0x333333,i?6:-6,1,z,.6,2,.6);for(let k=0;k<6;k++)box(a,k%2?0xffffff:0xc8102e,(i?-1:1)*(k*2+1),0,0,2,.35,.35);a.dir=i?-1:1;g.add(a);return a});
  const tr=new THREE.Group();for(let i=0;i<6;i++){const c=TPL[i?'coach':'loco'].clone();c.rotation.y=Math.PI/2;c.position.set(i?-(i*18.3-.5):0,.4,-48);tr.add(c)}g.add(tr);g.train=tr;
  if(d.n=='ঢাকা'){ // flyover and metro
@@ -225,7 +226,7 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||m
   const throttle=(K.w?1:0)-(K.s?1:0);x=g.train.position.x+throttle*22*dt;
   x=THREE.MathUtils.clamp(x,-230,230);g.trainAtStation=false;
  }else{
-  x=phase<14?-224+phase*16:phase<20?0:(phase-20)*16;
+  const stop=g.stationStopX;x=phase<14?-224+(stop+224)*(phase/14):phase<20?stop:stop+(224-stop)*((phase-20)/20);
   g.trainAtStation=phase>=14&&phase<20;
  }
  g.train.position.x=x;g.train.children.forEach(c=>c.visible=Math.abs(x+c.position.x)<165);
