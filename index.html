@@ -98,7 +98,7 @@ function addRailJungle(g,r){
  // Four dense tree rows alongside the railway; keep the station and gate approaches open.
  for(const side of [-1,1])for(let row=0;row<2;row++)for(let x=-145;x<=145;x+=11){
   const xx=x+(r()-.5)*5,zz=-48+side*(13+row*7)+(r()-.5)*3;
-  if(Math.abs(xx)<42)continue;
+  if(xx>-105&&xx<65)continue;
   const h=7+r()*7,rad=2.5+r()*2.2;
   dummy.position.set(xx,h/2,zz);dummy.scale.set(1,h,1);dummy.rotation.y=r()*Math.PI;dummy.updateMatrix();trunks.setMatrixAt(n,dummy.matrix);
   dummy.position.set(xx,h+rad*1.1,zz);dummy.scale.set(rad,rad*1.8,rad);dummy.rotation.y=r()*Math.PI;dummy.updateMatrix();crowns.setMatrixAt(n,dummy.matrix);n++;
@@ -108,13 +108,13 @@ function addRailJungle(g,r){
 }
 function addStation(g){
  // Platform, canopy, station room and a clearly marked passenger boarding area.
- box(g,0xb9b9ad,0,.55,-59,82,1.1,10);
- box(g,0x777777,0,1.2,-59,82,.25,10.5);
+ box(g,0xb9b9ad,-30,.55,-59,130,1.1,10);
+ box(g,0x777777,-30,1.2,-59,130,.25,10.5);
  box(g,0xd2d2c8,43,4,-73,20,8,13);
  box(g,0x8d3d2c,43,8.2,-73,21,.6,14);
  box(g,0x5c3525,43,2.2,-66.3,3.2,4.4,.25);
- for(let x=-32;x<=32;x+=16){box(g,0x555555,x,5,-58, .7,8,.7);box(g,0x8c3028,x,9,-58,16,.5,11)}
- box(g,0xc8102e,0,9,-58,82,.6,12);
+ for(let x=-88;x<=24;x+=16){box(g,0x555555,x,5,-58, .7,8,.7);box(g,0x8c3028,x,9,-58,16,.5,11)}
+ box(g,0xc8102e,-30,9,-58,130,.6,12);
  label(g,'রেলওয়ে স্টেশন',43,12,-73);
  label(g,'যাত্রী ওঠানামা',0,3,-58);
 }
@@ -161,16 +161,16 @@ function findTrainAccess(p){
  let engine=null,coach=null,engineDist=1e9,coachDist=1e9;
  towns.forEach(g=>{
   const tr=g.train,baseX=g.position.x+tr.position.x,baseZ=g.position.z-48;
-  const ex=baseX+8,ez=baseZ+4,ed=Math.hypot(p.x-ex,p.z-ez);
+  const ex=baseX+8,ez=baseZ-5,ed=Math.hypot(p.x-ex,p.z-ez);
   if(g.trainAtStation&&ed<engineDist){engineDist=ed;engine={town:g,x:ex,z:ez,d:ed}}
-  tr.children.forEach((c,i)=>{if(i===0)return;const cx=baseX+c.position.x,cz=baseZ+4,cd=Math.hypot(p.x-cx,p.z-cz);if(cd<coachDist){coachDist=cd;coach={town:g,x:cx,z:cz,localX:c.position.x,d:cd}}});
+  tr.children.forEach((c,i)=>{if(i===0)return;const cx=baseX+c.position.x,cz=baseZ-5,cd=Math.hypot(p.x-cx,p.z-cz);if(cd<coachDist){coachDist=cd;coach={town:g,x:cx,z:cz,localX:c.position.x,d:cd}}});
  });
  return {engine:engine&&engineDist<13?engine:null,coach:coach&&coachDist<10?coach:null};
 }
 function leaveTrain(){
  const g=trainRole.town,tr=g.train;
- if(trainRole.type==='driver')me.position.set(g.position.x+tr.position.x+8,0,g.position.z-42);
- else me.position.set(g.position.x+tr.position.x+trainRole.localX,0,g.position.z-42);
+ if(trainRole.type==='driver')me.position.set(g.position.x+tr.position.x+8,0,g.position.z-53);
+ else me.position.set(g.position.x+tr.position.x+trainRole.localX,0,g.position.z-53);
  me.visible=true;trainRole=null;spd=0;yaw=Math.PI/2;
 }
 const K={},press=k=>{if(k!='f')return;const p=me.position;
@@ -215,7 +215,7 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||m
  if(g.metro)g.metro.position.x=Math.sin(T*.25)*100+15;
  if(trainRole&&trainRole.town===g){
   const local=trainRole.type==='driver'?8:trainRole.localX;
-  me.position.set(g.position.x+x+local,0,g.position.z+(trainRole.type==='driver'?-44:-44));
+  me.position.set(g.position.x+x+local,0,g.position.z-53);
  }
 });
  npc.forEach((v,i)=>drive(v,i,dt));
