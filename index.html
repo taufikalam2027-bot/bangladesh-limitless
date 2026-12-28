@@ -107,23 +107,23 @@ function addRailJungle(g,r){
  g.add(trunks,crowns);
 }
 function addStation(g){
- // Platform, canopy, station room and a clearly marked passenger boarding area.
- box(g,0xb9b9ad,-30,.55,-59,130,1.1,10);
- box(g,0x777777,-30,1.2,-59,130,.25,10.5);
- box(g,0xd2d2c8,43,4,-73,20,8,13);
- box(g,0x8d3d2c,43,8.2,-73,21,.6,14);
- box(g,0x5c3525,43,2.2,-66.3,3.2,4.4,.25);
- for(let x=-88;x<=24;x+=16){box(g,0x555555,x,5,-58, .7,8,.7);box(g,0x8c3028,x,9,-58,16,.5,11)}
- box(g,0xc8102e,-30,9,-58,130,.6,12);
- label(g,'রেলওয়ে স্টেশন',43,12,-73);
- label(g,'যাত্রী ওঠানামা',0,3,-58);
+ // Keep the station building well away from the road; the platform stays beside the railway.
+ box(g,0xb9b9ad,-30,.55,-62,130,1.1,10);
+ box(g,0x777777,-30,1.2,-62,130,.25,10.5);
+ box(g,0xd2d2c8,43,4,-91,20,8,13);
+ box(g,0x8d3d2c,43,8.2,-91,21,.6,14);
+ box(g,0x5c3525,43,2.2,-84.3,3.2,4.4,.25);
+ for(let x=-88;x<=24;x+=16){box(g,0x555555,x,5,-61, .7,8,.7);box(g,0x8c3028,x,9,-61,16,.5,11)}
+ box(g,0xc8102e,-30,9,-61,130,.6,12);
+ label(g,'রেলওয়ে স্টেশন',43,12,-91);
+ label(g,'যাত্রী ওঠানামা',0,3,-61);
 }
 function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
  box(g,0x45464a,0,.15,0,230,.1,12);box(g,0x45464a,0,.16,0,10,.1,230);for(let i=-110;i<=110;i+=10){box(g,0xffffff,i,.22,0,4,.02,.3)}
  const big=d.n=='ঢাকা'||d.n=='চট্টগ্রাম';let houseIndex=0;
- for(let x=-95;x<=95;x+=17)for(let z of[-88,-70,-16,18,54,75,93]){if(Math.abs(x)<13||(x>20&&x<66&&z>40&&z<80))continue;const k=r(),px=x+r()*3,pz=z+r()*3;
+ for(let x=-110;x<=110;x+=14)for(let z of[-110,-88,-70,-16,18,54,75,93,112]){if(Math.abs(x)<13||(x>20&&x<66&&z>40&&z<80))continue;const k=r(),px=x+r()*3,pz=z+r()*3;
   if(d.n=='ঢাকা'&&z==18&&Math.abs(x)<100){}
-  if(k<.55){const w=7+r()*4,h=big?8+r()*22:3+r()*(r()<.3?9:2),c=[0xe9d8b4,0xd98c6a,0x9fc7b5,0xf0e6e0,0xb8c4dd][r()*5|0],modelName=HOUSE_MODELS[Math.floor(houseIndex/3)%3],use3D=houseIndex%3===0&&addTownHouse(g,modelName,px,pz,w,8);houseIndex++;
+  if(k<.68){const w=7+r()*4,h=big?8+r()*22:3+r()*(r()<.3?9:2),c=[0xe9d8b4,0xd98c6a,0x9fc7b5,0xf0e6e0,0xb8c4dd][r()*5|0],modelName=HOUSE_MODELS[Math.floor(houseIndex/3)%3],use3D=houseIndex%3===0&&addTownHouse(g,modelName,px,pz,w,8);houseIndex++;
    if(!use3D){box(g,c,px,h/2,pz,w,h,8);
     if(h<6){const t=m(KG,g,r()<.5?0x8fa3ad:0x9a4b35,px,h+1.5,pz,w*.78,3,6.4);t.rotation.y=Math.PI/4}else{box(g,0x777777,px,h+.3,pz,w+.5,.5,8.5);m(CG,g,0x222222,px+2,h+1.5,pz,1,2,1);for(let y=2.5;y<h-1;y+=3)box(g,0x34495e,px,y,pz+(z>0?-4.05:4.05),w*.8,1.3,.1)}
     box(g,0x5a3a22,px,1,pz+(z>0?-4.1:4.1),1.4,2,.15)}
