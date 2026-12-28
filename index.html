@@ -41,6 +41,24 @@ const inside=(x,z)=>B.reduce((c,a,i)=>{const b=B[(i+1)%B.length];return(a.z>z)!=
 const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(R.domElement);
 const sc=new THREE.Scene();sc.background=new THREE.Color(0x9fd0e8);sc.fog=new THREE.Fog(0x9fd0e8,150,500);
 const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.5,900);
+let cameraOrbit=0,cameraPitch=.28,dragPointer=null,lastPointerX=0,lastPointerY=0;
+R.domElement.style.touchAction='none';
+R.domElement.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ dragPointer=e.pointerId;lastPointerX=e.clientX;lastPointerY=e.clientY;
+ R.domElement.setPointerCapture(e.pointerId);
+});
+R.domElement.addEventListener('pointermove',e=>{
+ if(dragPointer!==e.pointerId)return;
+ const dx=e.clientX-lastPointerX,dy=e.clientY-lastPointerY;
+ lastPointerX=e.clientX;lastPointerY=e.clientY;
+ cameraOrbit-=dx*.008;
+ cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.006,.08,1.05);
+});
+const endCameraDrag=e=>{if(dragPointer===e.pointerId)dragPointer=null};
+R.domElement.addEventListener('pointerup',endCameraDrag);
+R.domElement.addEventListener('pointercancel',endCameraDrag);
+R.domElement.addEventListener('lostpointercapture',endCameraDrag);
 sc.add(new THREE.HemisphereLight(0xffffff,0x7a8a60,1.05));const sun=new THREE.DirectionalLight(0xfff0cc,.6);sun.position.set(1,2,1);sc.add(sun);
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};
 const MC={},mat=c=>MC[c]||(MC[c]=new THREE.MeshLambertMaterial({color:c}));
@@ -221,7 +239,7 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||m
  npc.forEach((v,i)=>drive(v,i,dt));
  people.forEach(m=>{m.age+=dt;m.rotation.x=m.age<1.2?-1.4*Math.min(1,m.age*3):0;if(m.age>1.6&&m.age<7)m.translateZ(2*dt)});
  const hx=Math.sin(T*.035)*65;hawker.position.set(cur.x+hx,Math.abs(Math.sin(T*5))*.05,cur.z-7.6);hawker.rotation.y=Math.cos(T*.035)>0?Math.PI/2:-Math.PI/2;
- const back=trainRole?(trainRole.type==='driver'?16:12):driving?driving.L+9:6;cam.position.lerp(new THREE.Vector3(p.x-Math.sin(yaw)*back,p.y+(trainRole?7:driving?8:3.8),p.z-Math.cos(yaw)*back),cam.position.distanceTo(p)>100?1:.15);cam.lookAt(p.x,p.y+2,p.z);
+ const back=trainRole?(trainRole.type==='driver'?16:12):driving?driving.L+9:6,orbitYaw=yaw+cameraOrbit,horizontal=back*Math.cos(cameraPitch),vertical=back*Math.sin(cameraPitch);cam.position.lerp(new THREE.Vector3(p.x-Math.sin(orbitYaw)*horizontal,p.y+2+vertical,p.z-Math.cos(orbitYaw)*horizontal),cam.position.distanceTo(p)>100?1:.15);cam.lookAt(p.x,p.y+2,p.z);
  $('d').textContent=cur.n+' জেলা';$('h').textContent='ঐতিহাসিক স্থান: '+cur.l;
  const closed=towns.get(cur)&&towns.get(cur).closed;const access=trainRole?null:findTrainAccess(p);
  $('m').textContent=trainRole?(trainRole.type==='driver'?'ট্রেন চালাচ্ছেন — ▲ এগোবে, ▼ থামাবে; F চাপলে নামবেন':'ট্রেনে যাত্রী — F চাপলে নামবেন'):gate?'রেল গেট বন্ধ, ট্রেন যাচ্ছে':driving?names[driving.t]+', গতি '+Math.abs(spd*3|0):access?.engine?'ইঞ্জিনের সামনে F চাপুন — চালক হোন':access?.coach?'বগির পাশে F চাপুন — যাত্রী হোন':closed?'ট্রেন স্টেশনে থামছে':'গাড়ি বা ট্রেনের কাছে গিয়ে F চাপুন';
