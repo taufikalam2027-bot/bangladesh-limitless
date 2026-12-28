@@ -148,7 +148,7 @@ const towns=new Map,me=hero,npc=[],people=[];sc.add(me);let driving=null,trainRo
 const names={police:SPEC.police[3],bus:SPEC.bus[3],truck:SPEC.truck[3],golden_bus:SPEC.golden_bus[3],orange_passenger_bus:SPEC.orange_passenger_bus[3],red_passenger_bus:SPEC.red_passenger_bus[3],royal_express_bus:SPEC.royal_express_bus[3]};
 function spawn(){['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','police','bus','truck','golden_bus','red_passenger_bus','royal_express_bus'].forEach((t,i)=>{const v=vehicle(t);v.ns=i<6;v.dir=i%2?1:-1;v.home=[-105,-85,-65,-45,-25,0,25,50,75,100,-100,-50,50][i];v.v=8+i%3*2;sc.add(v);npc.push(v)});
  hawker=TPL.cha.clone();label(hawker,'চা ওয়ালা',0,2.6,0);hawker.children[hawker.children.length-1].scale.set(2.6,.5,1);sc.add(hawker)}
-function go(d){cur=d;driving=null;me.visible=true;me.position.set(d.x+9,0,d.z+9);yaw=Math.PI/2;people.splice(0).forEach(p=>sc.remove(p));npc.forEach(v=>{v.free=false;v.driver=true;v.o=v.home})}
+function go(d){cur=d;driving=null;trainRole=null;me.visible=true;me.position.set(d.x+9,0,d.z+9);yaw=Math.PI/2;people.splice(0).forEach(p=>sc.remove(p));npc.forEach(v=>{v.free=false;v.driver=true;v.o=v.home})}
 function drive(v,i,dt){if(v.free)return;let stop=false;const h=v.ns?(v.dir>0?0:Math.PI):v.dir*Math.PI/2,x=cur.x+(v.ns?v.dir*3:v.o),z=cur.z+(v.ns?v.o:-v.dir*3),fx=Math.sin(h),fz=Math.cos(h);
  const ahead=(p,len,wid)=>{const dx=p.x-x,dz=p.z-z,a=dx*fx+dz*fz;return a>0&&a<v.L/2+len&&Math.abs(dx*fz-dz*fx)<v.W/2+wid};
  if(!driving&&ahead(me.position,5,.8))stop=true;
