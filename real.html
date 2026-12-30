@@ -26,7 +26,7 @@ function setupHero(sc0){sc0.updateMatrixWorld(true);const at=n=>sc0.getObjectByN
  [['LeftUpLeg',.55,0],['RightUpLeg',-.55,0],['LeftLeg',.35,1],['RightLeg',-.35,1],['LeftArm',-.4,0],['RightArm',.4,0]].forEach(([n,a,knee])=>{const b=at(n),p=b.parent.getWorldQuaternion(new THREE.Quaternion());bones.push({b,a,knee,p,inv:p.clone().invert(),rest:b.quaternion.clone()})})}
 const AX=new THREE.Vector3(1,0,0),Q=new THREE.Quaternion();
 function walkHero(ph,on){bones.forEach(o=>{const v=on?Math.sin(ph):0;Q.setFromAxisAngle(AX,o.knee?Math.max(0,v*o.a/Math.abs(o.a))*.8:-v*o.a);o.b.quaternion.copy(o.inv).multiply(Q).multiply(o.p).multiply(o.rest)})}
-let npc=[],people=[],boats=[],structures=[],splashes=[],train=null,rail=null,wk=0,T=0;
+let npc=[],people=[],boats=[],structures=[],splashes=[],bridgeRoutes=[],train=null,rail=null,wk=0,T=0;
 function path(a){const p=pts(a),len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+p[i].distanceTo(p[i-1]));return{p,len,L:len[len.length-1]}}
 function at(q,s){let i=1;while(i<q.p.length-1&&q.len[i]<s)i++;const a=q.p[i-1],b=q.p[i],k=Math.max(0,Math.min(1,(s-q.len[i-1])/(q.len[i]-q.len[i-1]||1)));return{x:a.x+(b.x-a.x)*k,z:a.y+(b.y-a.y)*k,h:Math.atan2(b.x-a.x,b.y-a.y)}}
 function chain(list){const l=list.map(a=>a.slice()),same=(a,i,b,j)=>Math.hypot(a[i]-b[j],a[i+1]-b[j+1])<1;let c=l.shift(),found=true;while(found){found=false;for(let i=0;i<l.length;i++){const b=l[i],e=c.length-2;if(same(c,e,b,0)){c=c.concat(b.slice(2));found=true}else if(same(c,0,b,b.length-2)){c=b.concat(c.slice(2));found=true}if(found){l.splice(i,1);break}}}return c}
@@ -39,7 +39,7 @@ function drive(v,dt){if(v.free)return;const q=v.q,p=at(q,v.s),h=v.dir>0?p.h:p.h+
  if(!stop){v.s+=v.dir*7*dt;if(v.s>q.L){v.s=q.L;v.dir=-1}if(v.s<0){v.s=0;v.dir=1}}
  v.position.set(p.x+fz*o,0,p.z-fx*o);v.rotation.y=h}
 const local=(v,x,z)=>{const dx=x-v.position.x,dz=z-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);return[Math.abs(dx*a+dz*c),Math.abs(dx*c-dz*a)]};
-let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0,treeCount=0,waterPolys=[],currentMap="meherpur",bridgeCount=0,swimming=false,jumpV=0;
+let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0,treeCount=0,waterPolys=[],currentMap="meherpur",bridgeCount=0,swimming=false,jumpV=0,cityProps=0;
 const S=200,key=(x,z)=>Math.floor(x/S)+','+Math.floor(z/S);
 const tile=(x,z)=>tiles[key(x,z)]||(tiles[key(x,z)]={v:[],c:[],b:[],objs:[],lines:[],roadLines:[],trees:[],treeGroup:null});
 const col=new THREE.Color;
@@ -72,14 +72,15 @@ function makeRoadBridge(road){
   if(!inside[i]){i++;continue}
   const first=i;while(i<inside.length&&inside[i])i++;const last=i-1;
   const waterSpan=cum[last+1]-cum[first];if(waterSpan<8||waterSpan>1800)continue;
-  const ramp=105,start=Math.max(0,cum[first]-ramp),end=Math.min(cum[cum.length-1],cum[last+1]+ramp);
+  const ramp=230,start=Math.max(0,cum[first]-ramp),end=Math.min(cum[cum.length-1],cum[last+1]+ramp);
   if(end-start<waterSpan+12)continue;
   const width=Math.max(8,(road[0]||5)+2.8),deckMat=new THREE.MeshLambertMaterial({color:0x888b8d}),
    sideMat=new THREE.MeshLambertMaterial({color:0xb9b9b4}),railMat=new THREE.MeshLambertMaterial({color:0x44494c}),
    pierMat=new THREE.MeshLambertMaterial({color:0x777b7c});
   const g=new THREE.Group(),span=end-start,steps=Math.max(2,Math.ceil(span/7)),samples=[];
-  const deckY=d=>.15+5.7*Math.sin(Math.PI*Math.max(0,Math.min(1,(d-start)/span)));
+  const deckY=d=>.15+5.4*Math.sin(Math.PI*Math.max(0,Math.min(1,(d-start)/span)));
   for(let j=0;j<=steps;j++)samples.push(pathAtDistance(p,cum,start+span*j/steps));
+  const elevationSamples=samples.map(q=>({...q,y:deckY(q.d)}));bridgeRoutes.push({samples:elevationSamples,width});
   for(let j=1;j<samples.length;j++){
    const a=samples[j-1],b=samples[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz),cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,top=(deckY(a.d)+deckY(b.d))/2;
    bridgeBox(g,deckMat,width,.82,len+0.45,cx,top-.41,cz,yaw);
@@ -120,6 +121,159 @@ function buildingOnRoad(p){
   }
  }
  return false;
+}
+
+
+function bridgeSurfaceY(x,z){
+ let best=Infinity,height=0;
+ for(const route of bridgeRoutes){
+  const a=route.samples;
+  for(let i=1;i<a.length;i++){
+   const p=a[i-1],q=a[i],dx=q.x-p.x,dz=q.z-p.z,t=Math.max(0,Math.min(1,((x-p.x)*dx+(z-p.z)*dz)/(dx*dx+dz*dz||1)));
+   const px=p.x+t*dx,pz=p.z+t*dz,d=Math.hypot(x-px,z-pz);
+   if(d<best){best=d;height=p.y+(q.y-p.y)*t}
+  }
+ }
+ return best<Math.max(3,bridgeRoutes.reduce((m,r)=>Math.max(m,r.width/2+1),0))?height:0;
+}
+function pathFromPoints(points){
+ const p=points.map(q=>new THREE.Vector2(q.x,q.z)),len=[0];
+ for(let i=1;i<p.length;i++)len.push(len[i-1]+p[i].distanceTo(p[i-1]));
+ return {p,len,L:len[len.length-1]};
+}
+function makeBoat(){
+ const g=new THREE.Group(),shape=new THREE.Shape();
+ shape.moveTo(-.48,2.1);shape.lineTo(-.62,-1.25);shape.lineTo(-.25,-2.45);
+ shape.lineTo(.25,-2.45);shape.lineTo(.62,-1.25);shape.lineTo(.48,2.1);shape.closePath();
+ const hull=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshLambertMaterial({color:0x754b2b,side:THREE.DoubleSide}));
+ hull.rotation.x=-Math.PI/2;hull.position.y=.14;g.add(hull);
+ const trim=new THREE.Mesh(new THREE.BoxGeometry(1.12,.12,3.5),new THREE.MeshLambertMaterial({color:0x9d7140}));
+ trim.position.set(0,.34,.05);g.add(trim);
+ box(g,0x56391f,0,.48,-.55,.78,.16,.55);
+ box(g,0x56391f,0,.48,.6,.78,.16,.55);
+ box(g,0xb58a56,0,.55,-1.45,.52,.12,.35);
+ const passenger=new THREE.Group();box(passenger,0xc8a47d,0,.74,0,.34,.5,.34);box(passenger,0x263d4b,0,.48,0,.5,.28,.42);g.add(passenger);
+ return g;
+}
+function polygonCentreline(poly){
+ if(poly.length<4)return null;
+ let mx=0,my=0;poly.forEach(p=>{mx+=p.x;my+=p.y});mx/=poly.length;my/=poly.length;
+ let xx=0,yy=0,xy=0;poly.forEach(p=>{const x=p.x-mx,y=p.y-my;xx+=x*x;yy+=y*y;xy+=x*y});
+ const angle=.5*Math.atan2(2*xy,xx-yy),ux=Math.cos(angle),uz=Math.sin(angle),vx=-uz,vz=ux;
+ const uv=poly.map(p=>({u:p.x*ux+p.y*uz,v:p.x*vx+p.y*vz}));
+ const u0=Math.min(...uv.map(p=>p.u)),u1=Math.max(...uv.map(p=>p.u)),v0=Math.min(...uv.map(p=>p.v)),v1=Math.max(...uv.map(p=>p.v));
+ if(u1-u0<250||(u1-u0)/Math.max(1,v1-v0)<1.65)return null;
+ const out=[];
+ for(let u=u0+15;u<u1-15;u+=35){
+  const cuts=[];
+  for(let i=0;i<uv.length;i++){
+   const a=uv[i],b=uv[(i+1)%uv.length];
+   if((a.u<=u&&b.u>u)||(b.u<=u&&a.u>u))cuts.push(a.v+(b.v-a.v)*(u-a.u)/(b.u-a.u));
+  }
+  cuts.sort((a,b)=>a-b);let best=null;
+  for(let i=1;i<cuts.length;i+=2){const width=cuts[i]-cuts[i-1];if(!best||width>best.width)best={width,v:(cuts[i]+cuts[i-1])/2}}
+  if(best&&best.width>3){const x=u*ux+best.v*vx,z=u*uz+best.v*vz;if(isWaterPoint(x,z))out.push({x,z})}
+ }
+ return out.length>4?out:null;
+}
+function addMapBoats(){
+ boats=[];
+ const routes=[];
+ const addRoute=points=>{
+  if(points.length<3)return;
+  const q=pathFromPoints(points);if(q.L<220)return;
+  if(routes.some(r=>Math.hypot(r.p[0].x-q.p[0].x,r.p[0].y-q.p[0].y)<35&&Math.hypot(r.p.at(-1).x-q.p.at(-1).x,r.p.at(-1).y-q.p.at(-1).y)<35))return;
+  routes.push(q);
+ };
+ (data.l||[]).forEach(raw=>{
+  const p=pts(raw),active=[];
+  const flush=()=>{if(active.length>2)addRoute(active.splice(0));else active.length=0};
+  for(let i=1;i<p.length;i++){
+   const a=p[i-1],b=p[i],len=a.distanceTo(b),steps=Math.max(1,Math.ceil(len/12));
+   for(let j=0;j<=steps;j++){
+    if(i>1&&j===0)continue;
+    const f=j/steps,x=a.x+(b.x-a.x)*f,z=a.y+(b.y-a.y)*f;
+    if(isWaterPoint(x,z)){
+     if(active.length){const last=active[active.length-1];if(Math.hypot(last.x-x,last.z-z)>18)flush()}
+     active.push({x,z});
+    }else flush();
+   }
+  }
+  flush();
+ });
+ if(!routes.length){
+  const candidates=waterPolys.map(p=>polygonCentreline(p)).filter(Boolean).sort((a,b)=>b.length-a.length);
+  candidates.slice(0,2).forEach(addRoute);
+ }
+ let made=0;
+ routes.sort((a,b)=>b.L-a.L).forEach((q,ri)=>{
+  const count=Math.min(3,Math.max(1,Math.floor(q.L/1200)));
+  for(let i=0;i<count&&made<7;i++){
+   const mesh=makeBoat();sc.add(mesh);
+   boats.push({q,s:(q.L/count)*(i+.35),speed:2.5+(made%3)*.65,phase:made*.9,mesh});
+   made++;
+  }
+ });
+ return made;
+}
+function addSplash(x,z){
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.25,.42,24),new THREE.MeshBasicMaterial({color:0xe5f7ff,transparent:true,opacity:.8,side:THREE.DoubleSide}));
+ ring.rotation.x=-Math.PI/2;ring.position.set(x,.17,z);sc.add(ring);splashes.push({mesh:ring,age:0});
+}
+function makeCitySign(label){
+ const c=document.createElement('canvas');c.width=512;c.height=128;
+ const x=c.getContext('2d');x.fillStyle='#9b1f1f';x.fillRect(0,0,512,128);
+ x.strokeStyle='#f4e3b5';x.lineWidth=10;x.strokeRect(7,7,498,114);
+ x.fillStyle='#fff9e7';x.font='bold 54px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(label,256,65);
+ const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;
+}
+function addCityShop(x,z,yaw,label){
+ const g=new THREE.Group();
+ box(g,0xa17a52,0,1.0,0,3.3,2.0,2.2);
+ box(g,0x45634e,0,2.15,0,3.8,.28,2.7);
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.82),new THREE.MeshBasicMaterial({map:makeCitySign(label),side:THREE.DoubleSide}));
+ sign.position.set(0,2.8,1.14);g.add(sign);
+ const front=new THREE.Mesh(new THREE.BoxGeometry(2.9,1.3,.07),new THREE.MeshLambertMaterial({color:0x32261d}));
+ front.position.set(0,.85,1.14);g.add(front);
+ g.position.set(x,0,z);g.rotation.y=yaw;sc.add(g);structures.push({group:g,x,z});cityProps++;
+}
+function addStreetLamp(x,z,yaw){
+ const g=new THREE.Group();
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,6,7),new THREE.MeshLambertMaterial({color:0x4b4d4e}));
+ pole.position.y=3;g.add(pole);
+ const arm=bridgeBox(g,new THREE.MeshLambertMaterial({color:0x55585a}),.12,.12,1.5,.4,5.65,.65,0);
+ const lamp=new THREE.Mesh(new THREE.BoxGeometry(.55,.22,.4),new THREE.MeshLambertMaterial({color:0xffe7a1,emissive:0x5b4a20}));
+ lamp.position.set(.95,5.6,.65);g.add(lamp);
+ g.position.set(x,0,z);g.rotation.y=yaw;sc.add(g);structures.push({group:g,x,z});cityProps++;
+}
+function makeRickshaw(){
+ const g=new THREE.Group(),metal=new THREE.MeshLambertMaterial({color:0x176b62}),seatMat=new THREE.MeshLambertMaterial({color:0xc73636}),wheelMat=new THREE.MeshLambertMaterial({color:0x252525});
+ const wheel=(x,z)=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.33,.33,.14,10),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.34,z);g.add(w)};
+ wheel(0,1.05);wheel(-.72,-.75);wheel(.72,-.75);
+ box(g,0xb28b54,0,.68,-.7,1.35,.24,1.3);
+ box(g,0x266f5b,0,1.2,-.75,1.65,.18,1.55);
+ box(g,0xd8aa53,0,1.55,-.7,1.5,.16,1.4);
+ box(g,0x8f2020,0,1.1,-1.35,1.2,.72,.14);
+ const canopy=bridgeBox(g,seatMat,1.9,.12,1.9,0,2.05,-.72,0);
+ return g;
+}
+function addDhakaStreetDetails(){
+ if(currentMap!=='dhaka-west'&&currentMap!=='lalbagh')return;
+ const labels=['ঢাকা বাজার','মুদি দোকান','ফার্মেসি','চা-স্টল','মোবাইল সার্ভিস','মিষ্টির দোকান'];
+ const roads=data.r.filter(a=>a[0]>=4).map(a=>({q:path(a.slice(1)),width:a[0]})).filter(o=>o.q.L>90).sort((a,b)=>b.q.L-a.q.L);
+ const propLimit=currentMap==='lalbagh'?24:18;
+ roads.forEach((o,ri)=>{
+  if(cityProps>=propLimit)return;
+  const count=Math.max(1,Math.floor(o.q.L/180));
+  for(let j=0;j<count&&cityProps<propLimit;j++){
+   const d=Math.min(o.q.L-15,70+j*180),p=at(o.q,d),side=(ri+j)%2?1:-1,off=o.width/2+5,
+     x=p.x+Math.cos(p.h)*off*side,z=p.z-Math.sin(p.h)*off*side;
+   if(isWaterPoint(x,z)||blocked(x,z))continue;
+   if(j===0&&ri%3===0)addCityShop(x,z,p.h,labels[(ri+j)%labels.length]);
+   else if((ri+j)%2===0)addStreetLamp(x,z,p.h);
+   else {const r=makeRickshaw();r.position.set(x,0,z);r.rotation.y=p.h+(side<0?Math.PI:0);sc.add(r);structures.push({group:r,x,z});cityProps++}
+  }
+ });
 }
 
 function putHouse(model,p,w,d){const o=model.clone(true);o.updateMatrixWorld(true);let bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());if(!sz.x||!sz.y||!sz.z)return null;const target=w/d,normal=sz.x/sz.z,rotated=sz.z/sz.x;if(Math.abs(Math.log(rotated/target))<Math.abs(Math.log(normal/target)))o.rotation.y=Math.PI/2;o.updateMatrixWorld(true);bb.setFromObject(o);sz=bb.getSize(new THREE.Vector3());const k=Math.min(w*.86/sz.x,d*.86/sz.z);const center=bb.getCenter(new THREE.Vector3());o.position.set(-center.x*k,-bb.min.y*k,-center.z*k);o.scale.setScalar(k);const xs=p.map(q=>q.x),zs=p.map(q=>q.y),g=new THREE.Group();g.position.set((Math.min(...xs)+Math.max(...xs))/2,0,(Math.min(...zs)+Math.max(...zs))/2);g.add(o);return g}
