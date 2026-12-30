@@ -11,7 +11,7 @@ canvas{display:block}
 #hud{left:8px;top:calc(8px + env(safe-area-inset-top,0px));padding:6px 10px;max-width:55vw;font-size:14px}
 #hud b{font-size:19px;display:block}
 #map{right:8px;top:calc(8px + env(safe-area-inset-top,0px));width:130px}
-#sel{right:8px;top:calc(185px + env(safe-area-inset-top,0px));width:134px;font:inherit;padding:4px}
+#sel{right:8px;top:calc(185px + env(safe-area-inset-top,0px));width:min(180px,48vw);font:inherit;font-size:12px;padding:4px}
 button{font:700 18px 'Hind Siliguri',sans-serif;color:#fff;background:#c8102e;border:2px solid #fff;border-radius:8px;width:56px;height:50px;touch-action:none}
 #pad,#act{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:5px}
 #pad{left:8px;grid-template-columns:repeat(3,56px)}#act{right:8px}
@@ -224,7 +224,7 @@ function drive(v,i,dt){if(v.free)return;let stop=false;const h=v.ns?(v.dir>0?0:M
  if(v.ns&&towns.get(cur)&&towns.get(cur).closed){const gap=((v.dir>0?-57:-39)-v.o)*v.dir-v.L/2;if(gap>-1&&gap<3)stop=true}
  if(!stop){v.o+=v.dir*v.v*dt;if(Math.abs(v.o)>112)v.o=-112*v.dir}
  v.position.set(cur.x+(v.ns?v.dir*3:v.o),0,cur.z+(v.ns?v.o:-v.dir*3));v.rotation.y=h}
-const sel=document.getElementById('sel');D.forEach((d,i)=>sel.add(new Option(d.n,i)));sel.onchange=()=>{go(D[sel.value]);sel.blur()};
+const sel=document.getElementById('sel'),openMaps=document.createElement('optgroup'),lockedMaps=document.createElement('optgroup');openMaps.label='খোলা আসল ম্যাপ';lockedMaps.label='লকড — ম্যাপ ফাইল নেই';[["মেহেরপুর","meherpur"],["চুয়াডাঙ্গা","chuadanga"],["ঢাকা: পশ্চিম","dhaka-west"],["ঢাকা: লালবাগ","lalbagh"]].forEach(([label,key])=>openMaps.appendChild(new Option(label,'map:'+key)));D.filter(d=>!['মেহেরপুর','চুয়াডাঙ্গা','ঢাকা'].includes(d.n)).forEach(d=>{const o=new Option('🔒 '+d.n+' — ম্যাপ নেই','locked');o.disabled=true;lockedMaps.appendChild(o)});sel.replaceChildren(openMaps,lockedMaps);sel.value='map:meherpur';sel.onchange=()=>{const v=sel.value;if(v.startsWith('map:'))location.href='real.html?map='+encodeURIComponent(v.slice(4));sel.blur()};
 function findTrainAccess(p){
  let engine=null,coach=null,engineDist=1e9,coachDist=1e9;
  towns.forEach(g=>{
@@ -306,5 +306,5 @@ document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).the
  if(n=='hero')return setupHero(g.scene);
  if(HOUSE_MODELS.includes(n)){TPL[n]=g.scene;return}
  const spec=SPEC[n];TPL[n]=spec?fit(g.scene,spec[0],spec[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)
- }).catch(e=>{if(HOUSE_MODELS.includes(n)){console.warn('Optional building model failed:',n,e);return}throw e}).finally(()=>{loaded++;updateLoading()})))}).then(()=>{loadingStatus.textContent='গেম শুরু হচ্ছে…';setTimeout(()=>{document.getElementById('loading-screen').classList.add('loaded');setTimeout(()=>document.getElementById('loading-screen').remove(),650)},350);spawn();go(D[0]);loop()}).catch(e=>{loadingStatus.textContent='মডেল লোড হয়নি: '+String(e.message||e);loadingPercent.textContent='ত্রুটি';});
+ }).catch(e=>{if(HOUSE_MODELS.includes(n)){console.warn('Optional building model failed:',n,e);return}throw e}).finally(()=>{loaded++;updateLoading()})))}).then(()=>{loadingStatus.textContent='গেম শুরু হচ্ছে…';setTimeout(()=>{document.getElementById('loading-screen').classList.add('loaded');setTimeout(()=>document.getElementById('loading-screen').remove(),650)},350);spawn();go(D.find(d=>d.n==='মেহেরপুর')||D[0]);loop()}).catch(e=>{loadingStatus.textContent='মডেল লোড হয়নি: '+String(e.message||e);loadingPercent.textContent='ত্রুটি';});
 </script></body></html>
