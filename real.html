@@ -67,15 +67,20 @@ function bridgeBox(g,material,w,h,l,x,y,z,yaw){
  m.position.set(x,y,z);m.rotation.y=yaw;g.add(m);return m;
 }
 function makeRoadBridge(road){
- const p=pts(road,1);if(p.length<2)return;
- const cum=[0];for(let i=1;i<p.length;i++)cum.push(cum[i-1]+p[i].distanceTo(p[i-1]));
- const inside=[];for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];inside.push(isWaterPoint((a.x+b.x)/2,(a.y+b.y)/2))}
+ const base=pts(road,1);if(base.length<2)return;
+ const baseLen=[0];for(let i=1;i<base.length;i++)baseLen.push(baseLen[i-1]+base[i].distanceTo(base[i-1]));
+ const inside=[];for(let i=1;i<base.length;i++){const a=base[i-1],b=base[i];inside.push(isWaterPoint((a.x+b.x)/2,(a.y+b.y)/2))}
  for(let i=0;i<inside.length;){
   if(!inside[i]){i++;continue}
   const first=i;while(i<inside.length&&inside[i])i++;const last=i-1;
-  const waterSpan=cum[last+1]-cum[first];if(waterSpan<8||waterSpan>1800)continue;
-  const ramp=230,start=Math.max(0,cum[first]-ramp),end=Math.min(cum[cum.length-1],cum[last+1]+ramp);
-  if(end-start<waterSpan+12)continue;
+  const waterSpan=baseLen[last+1]-baseLen[first];if(waterSpan<8||waterSpan>1800)continue;
+  const ramp=230,prefix=Math.max(0,ramp-baseLen[first]),suffix=Math.max(0,ramp-(baseLen[baseLen.length-1]-baseLen[last+1]));
+  const p=base.map(q=>q.clone());
+  if(prefix>0){const d=base[1].clone().sub(base[0]);if(!d.length())continue;d.normalize();p.unshift(base[0].clone().addScaledVector(d,-prefix))}
+  if(suffix>0){const d=base[base.length-1].clone().sub(base[base.length-2]);if(!d.length())continue;d.normalize();p.push(base[base.length-1].clone().addScaledVector(d,suffix))}
+  const cum=[0];for(let j=1;j<p.length;j++)cum.push(cum[j-1]+p[j].distanceTo(p[j-1]));
+  const waterStart=prefix+baseLen[first],waterEnd=prefix+baseLen[last+1],start=waterStart-ramp,end=waterEnd+ramp;
+  if(end-start<waterSpan+12||end>cum[cum.length-1]+.1)continue;
   const width=Math.max(8,(road[0]||5)+2.8),deckMat=new THREE.MeshLambertMaterial({color:0x888b8d}),
    sideMat=new THREE.MeshLambertMaterial({color:0xb9b9b4}),railMat=new THREE.MeshLambertMaterial({color:0x44494c}),
    pierMat=new THREE.MeshLambertMaterial({color:0x777b7c});
@@ -85,7 +90,7 @@ function makeRoadBridge(road){
   const elevationSamples=samples.map(q=>({...q,y:deckY(q.d)}));bridgeRoutes.push({samples:elevationSamples,width});
   for(let j=1;j<samples.length;j++){
    const a=samples[j-1],b=samples[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz),cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,top=(deckY(a.d)+deckY(b.d))/2;
-   bridgeBox(g,deckMat,width,.82,len+0.45,cx,top-.41,cz,yaw);
+   bridgeBox(g,deckMat,width,.82,len+.45,cx,top-.41,cz,yaw);
    const nx=Math.cos(yaw),nz=-Math.sin(yaw),off=width/2-.2;
    for(const side of [-1,1]){
     const rx=cx+nx*off*side,rz=cz+nz*off*side;
@@ -93,9 +98,9 @@ function makeRoadBridge(road){
     bridgeBox(g,railMat,.12,.12,len+.4,rx,top+.82,rz,yaw);
    }
   }
-  const pierPositions=waterSpan>95?[.22,.5,.78]:[.5];
+  const pierPositions=waterSpan>95?[.2,.5,.8]:[.5];
   for(const f of pierPositions){
-   const d=cum[first]+waterSpan*f,q=pathAtDistance(p,cum,d),top=deckY(d),off=width/2-1.0,yaw=q.h,nx=Math.cos(yaw),nz=-Math.sin(yaw);
+   const d=waterStart+waterSpan*f,q=pathAtDistance(p,cum,d),top=deckY(d),off=width/2-1.0,yaw=q.h,nx=Math.cos(yaw),nz=-Math.sin(yaw);
    const ph=top-1.15;if(ph<1.4)continue;
    for(const side of [-1,1]){
     const x=q.x+nx*off*side,z=q.z+nz*off*side;
