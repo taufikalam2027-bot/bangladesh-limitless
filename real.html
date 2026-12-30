@@ -370,7 +370,7 @@ function addTreeInstances(t){
  root.add(trunk,crown);t.treeGroup=root;sc.add(root)
 }
 function build(){
- data.w.forEach(a=>flat(pts(a),.05,'#3b8fc0'));
+ data.w.forEach(a=>flat(pts(a),.05,currentMap==='dhaka-west'||currentMap==='lalbagh'?'#557985':'#3b8fc0'));
  data.l.forEach(a=>line(pts(a),8,.04,'#3b8fc0'));
  data.r.forEach((a,i)=>line(pts(a,1),a[0],.1+(i%9)*.003,a[0]<3?'#9a8a6a':'#4a4b50',true));
  data.r.forEach(a=>makeRoadBridge(a));
@@ -439,7 +439,7 @@ const clock=new THREE.Clock;let n=0;
  if(!driving){
   const deck=bridgeSurfaceY(p.x,p.z),inRiver=isWaterPoint(p.x,p.z)&&!(deck>0&&!swimming);
   if(inRiver){
-   if(!swimming){swimming=true;jumpV=0;addSplash(p.x,p.z)}
+   if(!swimming){swimming=true;if(p.y<.2)p.y=.2;addSplash(p.x,p.z)}
    if(jumpV!==0){p.y+=jumpV*dt;jumpV-=9.8*dt;if(p.y<=.2){p.y=.2;jumpV=0}}
    else p.y=.2+Math.sin(T*2.1)*.045;
    walkHero(T*1.6,true);
