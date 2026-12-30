@@ -1,16 +1,19 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Bangla Limitless: আসল ম্যাপ</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;font-family:sans-serif;touch-action:none;user-select:none}canvas{display:block}
 .p{position:fixed;background:#0b5d46;color:#fff;border:2px solid #fff;border-radius:6px;padding:6px}
+#map-panel{max-width:58vw;box-sizing:border-box;font-size:12px;line-height:1.35}#sel{display:block;width:min(310px,54vw);max-width:100%;font-size:13px;margin-bottom:5px;background:#fff;color:#163b2d;border:1px solid #cbd5ce;border-radius:4px;padding:5px}#msg{margin-top:3px;font-size:11px;white-space:normal}
 button{font-size:18px;width:56px;height:50px;background:#c8102e;color:#fff;border:2px solid #fff;border-radius:8px}
 #pad,#act{position:fixed;bottom:24px;display:flex;gap:5px}#pad{left:8px}#act{right:8px}a{color:#fff}</style></head><body>
-<div class="p" style="left:8px;top:8px"><select id="sel"><option value="meherpur">মেহেরপুর</option><option value="chuadanga">চুয়াডাঙ্গা</option><option value="lalbagh">ঢাকা: লালবাগ</option><option value="dhaka-west">ঢাকা: পশ্চিম</option></select> <a href="index.html">৬৪ জেলা</a><div id="msg"></div></div>
+<div class="p" id="map-panel" style="left:8px;top:8px"><select id="sel" aria-label="ম্যাপ নির্বাচন"><optgroup label="খোলা ম্যাপ — ফাইল পাওয়া গেছে"><option value="meherpur">মেহেরপুর</option><option value="chuadanga">চুয়াডাঙ্গা</option><option value="dhaka-west">ঢাকা: পশ্চিম (আংশিক)</option><option value="lalbagh">ঢাকা: লালবাগ (আংশিক)</option></optgroup><optgroup label="লকড — ম্যাপ ফাইল এখনো নেই"><option value="locked" disabled>🔒 গাজীপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নারায়ণগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নরসিংদী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মানিকগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মুন্সীগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কিশোরগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 টাঙ্গাইল — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ফরিদপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 গোপালগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মাদারীপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 রাজবাড়ী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 শরীয়তপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 চট্টগ্রাম — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কক্সবাজার — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কুমিল্লা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ব্রাহ্মণবাড়িয়া — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 চাঁদপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ফেনী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নোয়াখালী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 লক্ষ্মীপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 রাঙামাটি — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 খাগড়াছড়ি — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বান্দরবান — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 রাজশাহী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নাটোর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নওগাঁ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 চাঁপাইনবাবগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 পাবনা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 সিরাজগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বগুড়া — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 জয়পুরহাট — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 খুলনা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বাগেরহাট — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 সাতক্ষীরা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 যশোর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ঝিনাইদহ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মাগুরা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নড়াইল — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কুষ্টিয়া — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বরিশাল — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ভোলা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 পটুয়াখালী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 পিরোজপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ঝালকাঠি — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বরগুনা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 সিলেট — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মৌলভীবাজার — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 হবিগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 সুনামগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 রংপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 দিনাজপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ঠাকুরগাঁও — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 পঞ্চগড় — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নীলফামারী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 লালমনিরহাট — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কুড়িগ্রাম — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 গাইবান্ধা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ময়মনসিংহ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 জামালপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 শেরপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নেত্রকোণা — ম্যাপ ফাইল নেই</option></optgroup></select> <a href="index.html">৬৪ জেলা</a><div id="msg">ম্যাপ প্রস্তুত হচ্ছে…</div></div>
 <canvas id="mini" class="p" width="140" height="140" style="right:8px;top:8px;padding:0"></canvas>
 <div style="position:fixed;bottom:2px;width:100%;text-align:center;font-size:11px">© OpenStreetMap contributors</div>
 <div id="pad"><button data-k="a">◀</button><button data-k="w">▲</button><button data-k="s">▼</button><button data-k="d">▶</button></div><div id="act"><button data-k="f">গাড়ি</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
-const MAPS='maps/'; // Hugging Face-এ রাখলে এখানে সেই ঠিকানা দিন
+const MAPS='maps/';
+const AVAILABLE_MAPS=new Set(['meherpur','chuadanga','dhaka-west','lalbagh']);
+const MAP_LABELS={meherpur:'মেহেরপুর',chuadanga:'চুয়াডাঙ্গা','dhaka-west':'ঢাকা: পশ্চিম',lalbagh:'ঢাকা: লালবাগ'};
 const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(R.domElement);
 const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.5,800);onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};
 const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),$=i=>document.getElementById(i);
@@ -36,36 +39,104 @@ function drive(v,dt){if(v.free)return;const q=v.q,p=at(q,v.s),h=v.dir>0?p.h:p.h+
  if(!stop){v.s+=v.dir*7*dt;if(v.s>q.L){v.s=q.L;v.dir=-1}if(v.s<0){v.s=0;v.dir=1}}
  v.position.set(p.x+fz*o,0,p.z-fx*o);v.rotation.y=h}
 const local=(v,x,z)=>{const dx=x-v.position.x,dz=z-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);return[Math.abs(dx*a+dz*c),Math.abs(dx*c-dz*a)]};
-let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0;
+let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0,treeCount=0;
 const S=200,key=(x,z)=>Math.floor(x/S)+','+Math.floor(z/S);
-const tile=(x,z)=>tiles[key(x,z)]||(tiles[key(x,z)]={v:[],c:[],b:[],objs:[]});
+const tile=(x,z)=>tiles[key(x,z)]||(tiles[key(x,z)]={v:[],c:[],b:[],objs:[],lines:[],trees:[],treeGroup:null});
 const col=new THREE.Color;
 function tri(t,a,b,c,hex){col.set(hex);t.v.push(...a,...b,...c);for(let i=0;i<3;i++)t.c.push(col.r,col.g,col.b)}
 function quad(t,a,b,c,d,h){tri(t,a,b,c,h);tri(t,a,c,d,h)}
 const pts=(a,s=0)=>{const o=[];for(let i=s;i<a.length;i+=2)o.push(new THREE.Vector2(a[i],a[i+1]));return o};
 function flat(p,y,hex){const t=tile(p[0].x,p[0].y);THREE.ShapeUtils.triangulateShape(p,[]).forEach(f=>tri(t,...f.map(i=>[p[i].x,y,p[i].y]),hex))}
-function line(p,w,y,hex){for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],d=b.clone().sub(a),L=d.length();if(!L)continue;const n=new THREE.Vector2(-d.y,d.x).multiplyScalar(w/2/L),e=d.multiplyScalar(Math.min(w/3,L)/L),A=a.clone().sub(e),B=b.clone().add(e),t=tile((a.x+b.x)/2,(a.y+b.y)/2);
- quad(t,[A.x+n.x,y,A.y+n.y],[B.x+n.x,y,B.y+n.y],[B.x-n.x,y,B.y-n.y],[A.x-n.x,y,A.y-n.y],hex)}}
-function putHouse(model,p,w,d){const o=model.clone(true);o.updateMatrixWorld(true);let bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());if(!sz.x||!sz.y||!sz.z)return null;const target=w/d,normal=sz.x/sz.z,rotated=sz.z/sz.x;if(Math.abs(Math.log(rotated/target))<Math.abs(Math.log(normal/target)))o.rotation.y=Math.PI/2;o.updateMatrixWorld(true);bb.setFromObject(o);sz=bb.getSize(new THREE.Vector3());const k=Math.min(w*.86/sz.x,d*.86/sz.z);const center=bb.getCenter(new THREE.Vector3());o.position.set(-center.x*k,-bb.min.y*k,-center.z*k);o.scale.setScalar(k);const xs=p.map(q=>q.x),zs=p.map(q=>q.y),g=new THREE.Group();g.position.set((Math.min(...xs)+Math.max(...xs))/2,0,(Math.min(...zs)+Math.max(...zs))/2);g.add(o);return g}
+function line(p,w,y,hex){for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.y-a.y,L=Math.hypot(dx,dz);if(!L)continue;const n=new THREE.Vector2(-dz,dx).multiplyScalar(w/2/L),e=new THREE.Vector2(dx,dz).multiplyScalar(Math.min(L/3,L)/L),A=a.clone().sub(e),B=b.clone().add(e),t=tile((a.x+b.x)/2,(a.y+b.y)/2);
+ quad(t,[A.x+n.x,y,A.y+n.y],[B.x+n.x,y,B.y+n.y],[B.x-n.x,y,B.y-n.y],[A.x-n.x,y,A.y-n.y],hex);
+ const seg=[a.x,a.y,b.x,b.y,w],steps=Math.max(1,Math.ceil(L/80));let prev='';
+ for(let j=0;j<=steps;j++){const f=j/steps,ix=Math.floor((a.x+dx*f)/S),iz=Math.floor((a.y+dz*f)/S),k=ix+','+iz;if(k!==prev){tile((ix+.5)*S,(iz+.5)*S).lines.push(seg);prev=k}}
+}}function putHouse(model,p,w,d){const o=model.clone(true);o.updateMatrixWorld(true);let bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());if(!sz.x||!sz.y||!sz.z)return null;const target=w/d,normal=sz.x/sz.z,rotated=sz.z/sz.x;if(Math.abs(Math.log(rotated/target))<Math.abs(Math.log(normal/target)))o.rotation.y=Math.PI/2;o.updateMatrixWorld(true);bb.setFromObject(o);sz=bb.getSize(new THREE.Vector3());const k=Math.min(w*.86/sz.x,d*.86/sz.z);const center=bb.getCenter(new THREE.Vector3());o.position.set(-center.x*k,-bb.min.y*k,-center.z*k);o.scale.setScalar(k);const xs=p.map(q=>q.x),zs=p.map(q=>q.y),g=new THREE.Group();g.position.set((Math.min(...xs)+Math.max(...xs))/2,0,(Math.min(...zs)+Math.max(...zs))/2);g.add(o);return g}
+function indexBuilding(p){
+ const xs=p.map(q=>q.x),zs=p.map(q=>q.y),x0=Math.floor(Math.min(...xs)/S),x1=Math.floor(Math.max(...xs)/S),z0=Math.floor(Math.min(...zs)/S),z1=Math.floor(Math.max(...zs)/S);
+ if((x1-x0+1)*(z1-z0+1)>80){tile((x0+x1+1)*S/2,(z0+z1+1)*S/2).b.push(p);return}
+ for(let ix=x0;ix<=x1;ix++)for(let iz=z0;iz<=z1;iz++)tile((ix+.5)*S,(iz+.5)*S).b.push(p)
+}
+function pointSegmentDistance(x,z,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-ax-t*dx,z-az-t*dz)}
+function polygonEdgeDistance(p,x,z){let best=Infinity;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];best=Math.min(best,pointSegmentDistance(x,z,a.x,a.y,b.x,b.y))}return best}
+function addMapTrees(){
+ const waterPolys=(data.w||[]).map(a=>pts(a));
+ const target=Math.min(1500,Math.max(80,Math.round(Math.sqrt(data.b.length)*7)));
+ const stride=Math.max(1,Math.floor(data.b.length/target));
+ let seed=(data.b.length*1664525+(data.r.length||1)*1013904223)>>>0;
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const placed=[],treeGrid=new Map;
+ function isBlocked(x,z){
+  for(const p of waterPolys)if(p.length>=3&&inPoly(p,x,z))return true;
+  const ix=Math.floor(x/S),iz=Math.floor(z/S);
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+   const t=tiles[(ix+dx)+','+(iz+dz)];if(!t)continue;
+   for(const p of t.b)if(inPoly(p,x,z)||polygonEdgeDistance(p,x,z)<12)return true;
+   for(const q of t.lines)if(pointSegmentDistance(x,z,q[0],q[1],q[2],q[3])<q[4]/2+11)return true;
+  }
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+   const a=treeGrid.get((ix+dx)+','+(iz+dz));if(a)for(const p of a)if(Math.hypot(x-p.x,z-p.z)<24)return true
+  }
+  return false
+ }
+ for(let i=0;i<data.b.length;i+=stride){
+  const p=pts(data.b[i],1);if(p.length<3)continue;
+  let cx=0,cz=0;p.forEach(q=>{cx+=q.x;cz+=q.y});cx/=p.length;cz/=p.length;
+  const angle=rand()*Math.PI*2,dist=24+rand()*34,x=cx+Math.cos(angle)*dist,z=cz+Math.sin(angle)*dist;
+  if(isBlocked(x,z))continue;
+  const item={x,z,h:5.5+rand()*4,r:2.1+rand()*1.4};
+  tile(x,z).trees.push(item);placed.push(item);
+  const k=Math.floor(x/S)+','+Math.floor(z/S);if(!treeGrid.has(k))treeGrid.set(k,[]);treeGrid.get(k).push(item);
+ }
+ return placed.length
+}
+function addTreeInstances(t){
+ if(!t.trees.length)return;
+ const root=new THREE.Group(),items=t.trees,n=items.length,dummy=new THREE.Object3D();
+ const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.16,.3,1,6),new THREE.MeshLambertMaterial({color:0x65452e}),n);
+ const crown=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,6),new THREE.MeshLambertMaterial({color:0xffffff}),n);
+ for(let i=0;i<n;i++){
+  const q=items[i];dummy.position.set(q.x,q.h/2,q.z);dummy.scale.set(1,q.h,1);dummy.rotation.y=(i%7)*.31;dummy.updateMatrix();trunk.setMatrixAt(i,dummy.matrix);
+  dummy.position.set(q.x,q.h+q.r*.65,q.z);dummy.scale.set(q.r,q.r*1.25,q.r);dummy.rotation.set(0,(i%5)*.4,0);dummy.updateMatrix();crown.setMatrixAt(i,dummy.matrix);
+  crown.setColorAt(i,new THREE.Color(i%4===0?0x2c7038:i%3===0?0x3c8542:0x347b3d));
+ }
+ trunk.instanceMatrix.needsUpdate=true;crown.instanceMatrix.needsUpdate=true;
+ if(crown.instanceColor)crown.instanceColor.needsUpdate=true;
+ root.add(trunk,crown);t.treeGroup=root;sc.add(root)
+}
 function build(){
- data.w.forEach(a=>flat(pts(a),.05,'#3b8fc0'));data.l.forEach(a=>line(pts(a),8,.04,'#3b8fc0'));
+ data.w.forEach(a=>flat(pts(a),.05,'#3b8fc0'));
+ data.l.forEach(a=>line(pts(a),8,.04,'#3b8fc0'));
  data.r.forEach((a,i)=>line(pts(a,1),a[0],.1+(i%9)*.003,a[0]<3?'#9a8a6a':'#4a4b50'));
  data.t.forEach(a=>{line(pts(a),4,.14,'#5a4a3a');line(pts(a),1.6,.16,'#aaaaaa')});
- data.b.forEach((a,i)=>{const p=pts(a,1),xs=p.map(q=>q.x),zs=p.map(q=>q.y),w=Math.max(...xs)-Math.min(...xs),d=Math.max(...zs)-Math.min(...zs),area=w*d,t=tile(p[0].x,p[0].y),models=['colorful_house','modern_house','apartment_building'];
-  if(area>=35&&area<=500&&w>=4&&d>=4&&i%337===0){const name=models[(Math.floor(i/337))%models.length],model=TPL[name];if(model){const house=putHouse(model,p,w,d);if(house){sc.add(house);t.objs.push(house);t.b.push(p);return}}}
+ data.b.forEach((a,i)=>{
+  const p=pts(a,1);if(p.length<3)return;
+  const xs=p.map(q=>q.x),zs=p.map(q=>q.y),w=Math.max(...xs)-Math.min(...xs),d=Math.max(...zs)-Math.min(...zs),t=tile(p[0].x,p[0].y),models=['colorful_house','modern_house','apartment_building'];
+  if(w*d>=35&&w*d<=500&&w>=4&&d>=4&&i%337===0){const name=models[Math.floor(i/337)%models.length],model=TPL[name];if(model){const house=putHouse(model,p,w,d);if(house){sc.add(house);t.objs.push(house);indexBuilding(p);return}}}
   const h=3.2*(a[0]||1+(i*7%3==0)),c=['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'][i%6];
-  p.forEach((q,j)=>{const n=p[(j+1)%p.length];quad(t,[q.x,0,q.y],[n.x,0,n.y],[n.x,h,n.y],[q.x,h,q.y],c)});flat(p,h,i%3?'#8d8f93':'#9a5540');t.b.push(p)});
- for(const k in tiles){const t=tiles[k],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(t.v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(t.c,3));g.computeVertexNormals();t.m=new THREE.Mesh(g,mat);[t.x,t.z]=k.split(',').map(n=>(+n+.5)*S);sc.add(t.m)}}
+  p.forEach((q,j)=>{const nn=p[(j+1)%p.length];quad(t,[q.x,0,q.y],[nn.x,0,nn.y],[nn.x,h,nn.y],[q.x,h,q.y],c)});
+  flat(p,h,i%3?'#8d8f93':'#9a5540');indexBuilding(p)
+ });
+ treeCount=addMapTrees();
+ for(const k in tiles){
+  const t=tiles[k],g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(t.v,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(t.c,3));g.computeVertexNormals();
+  t.m=new THREE.Mesh(g,mat);[t.x,t.z]=k.split(',').map(n=>(+n+.5)*S);sc.add(t.m);addTreeInstances(t)
+ }
+}
 function inPoly(p,x,z){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.y>z)!=(b.y>z)&&x<(b.x-a.x)*(z-a.y)/(b.y-a.y)+a.x)c=!c}return c}
 function blocked(x,z){for(const dx of[-60,0,60])for(const dz of[-60,0,60]){const t=tiles[key(x+dx,z+dz)];if(t&&t.b.some(p=>inPoly(p,x,z)))return true}return false}
 function box(g,hex,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:hex}));m.position.set(x,y,z);g.add(m)}
-async function load(name){ready=false;const id=++job;$('msg').textContent='ম্যাপ লোড হচ্ছে…';
+async function load(name){if(!AVAILABLE_MAPS.has(name)){$('msg').textContent='🔒 এই জেলার ম্যাপ ফাইল এখনো যোগ করা হয়নি';return}ready=false;const id=++job;treeCount=0;$('msg').textContent='ম্যাপ লোড হচ্ছে…';
  let d;try{const r=await fetch(MAPS+name+'.json');if(!r.ok)throw 0;d=await r.json()}catch(e){$('msg').textContent='ম্যাপ ফাইল পাওয়া যায়নি: maps/'+name+'.json';return}
  if(id!=job)return;data=d;tiles={};sc=new THREE.Scene();sc.background=new THREE.Color('#9fd0e8');sc.fog=new THREE.Fog('#9fd0e8',150,480);
  sc.add(new THREE.HemisphereLight(0xffffff,0x55663a,.95));const s=new THREE.DirectionalLight(0xfff0cc,.45);s.position.set(1,2,1);sc.add(s);
  const g=new THREE.Mesh(new THREE.PlaneGeometry(6e4,6e4),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));g.rotation.x=-Math.PI/2;sc.add(g);build();
  let best,bd=1e18;data.r.forEach(a=>{if(a[0]<3)return;for(let i=1;i<a.length-2;i+=2){const q=a[i]**2+a[i+1]**2;if(q<bd){bd=q;best=[a[i],a[i+1],Math.atan2(a[i+2]-a[i],a[i+3]-a[i+1])]}}});
-  me=hero;sc.add(me);me.visible=true;[me.position.x,me.position.z,yaw]=best;driving=null;actors(best[0],best[1]);spd=0;ready=true;$('msg').textContent='গাড়ির কাছে গিয়ে F বা “গাড়ি” চাপুন'}
+  me=hero;sc.add(me);me.visible=true;[me.position.x,me.position.z,yaw]=best;driving=null;actors(best[0],best[1]);spd=0;ready=true;
+ const roadLines=(data.r.length||0)+(data.l.length||0),railText=data.t.length?'রেললাইন আছে':'রেললাইন নেই';
+ $('msg').textContent=MAP_LABELS[name]+' • রাস্তা '+roadLines+' লাইন • ভবন '+data.b.length.toLocaleString('bn-BD')+' • গাছ '+treeCount.toLocaleString('bn-BD')+' (পরিবেশগতভাবে যোগ) • '+railText}
 const K={},km={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'};
 function press(k){if(k!='f'||!ready)return;const p=me.position;if(driving){const d=driving.W/2+1,x=driving.position.x+Math.cos(yaw)*d,z=driving.position.z-Math.sin(yaw)*d;p.copy(driving.position);if(!blocked(x,z))p.set(x,0,z);driving=null;me.visible=true;spd=0;return}
  const v=npc.find(v=>{const[a,b]=local(v,p.x,p.z);return a<v.L/2+2.5&&b<v.W/2+2.5});if(!v)return;
@@ -74,6 +145,9 @@ function press(k){if(k!='f'||!ready)return;const p=me.position;if(driving){const
 const kk=e=>km[e.key]||e.code.replace('Key','').toLowerCase();onkeydown=e=>{const k=kk(e);if(!e.repeat)press(k);K[k]=1;if(km[e.key])e.preventDefault()};onkeyup=e=>K[kk(e)]=0;
 document.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>{press(k);K[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>K[k]=0});
 $('sel').onchange=e=>{e.target.blur();load(e.target.value)};
+const requestedMap=new URLSearchParams(location.search).get('map');
+const startingMap=AVAILABLE_MAPS.has(requestedMap)?requestedMap:'meherpur';
+$('sel').value=startingMap;
 const mc=$('mini').getContext('2d');
 function mini(p){mc.fillStyle='#7cc36a';mc.fillRect(0,0,140,140);mc.strokeStyle='#333';mc.beginPath();for(const a of data.r){if(Math.abs(a[1]-p.x)>500||Math.abs(a[2]-p.z)>500)continue;for(let i=1;i<a.length;i+=2)mc[i>1?'lineTo':'moveTo'](70+(a[i]-p.x)*.35,70+(a[i+1]-p.z)*.35)}mc.stroke();mc.fillStyle='#e01030';mc.fillRect(66,66,8,8)}
 const clock=new THREE.Clock;let n=0;
@@ -85,8 +159,8 @@ const clock=new THREE.Clock;let n=0;
  o.rotation.y=yaw;const p=o.position;T+=dt;if(!driving){wk+=Math.abs(spd)*dt;walkHero(wk*2.2,!!spd)}
  npc.forEach(v=>drive(v,dt));people.forEach(m=>{m.age+=dt;m.rotation.x=m.age<1.2?-1.4*Math.min(1,m.age*3):0;if(m.age>1.6&&m.age<7)m.translateZ(2*dt)});
  if(train){const h=(T*18)%(rail.L+110);train.forEach((c,i)=>{const d=h-(i?i*18.3-.5:0),q=at(rail,d);c.visible=d>0&&d<rail.L;c.position.set(q.x,.2,q.z);c.rotation.y=q.h})}
-for(const k in tiles){const t=tiles[k];t.m.visible=Math.hypot(t.x-p.x,t.z-p.z)<550;t.objs.forEach(o=>o.visible=t.m.visible)}
+for(const k in tiles){const t=tiles[k];t.m.visible=Math.hypot(t.x-p.x,t.z-p.z)<550;if(t.treeGroup)t.treeGroup.visible=t.m.visible;t.objs.forEach(o=>o.visible=t.m.visible)}
  const b=driving?driving.L+8:6;cam.position.set(p.x-Math.sin(yaw)*b,driving?6:4,p.z-Math.cos(yaw)*b);cam.lookAt(p.x,1.5,p.z);if(!(n++%6))mini(p);R.render(sc,cam)})();
 $('msg').textContent='মডেল লোড হচ্ছে…';{const L=new THREE.GLTFLoader;Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','hero','colorful_house','modern_house','apartment_building'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
- if(n=='hero')return setupHero(g.scene);if(['colorful_house','modern_house','apartment_building'].includes(n)){TPL[n]=g.scene;return}const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}).catch(e=>{if(['colorful_house','modern_house','apartment_building'].includes(n)){console.warn('Building model failed:',n,e);return}throw e}))).then(()=>load('meherpur')).catch(e=>$('msg').textContent='মডেল লোড হয়নি')}
+ if(n=='hero')return setupHero(g.scene);if(['colorful_house','modern_house','apartment_building'].includes(n)){TPL[n]=g.scene;return}const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}).catch(e=>{if(['colorful_house','modern_house','apartment_building'].includes(n)){console.warn('Building model failed:',n,e);return}throw e}))).then(()=>load(startingMap)).catch(e=>$('msg').textContent='মডেল লোড হয়নি')}
 </script></body></html>
