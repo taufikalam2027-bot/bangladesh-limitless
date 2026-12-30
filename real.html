@@ -84,12 +84,12 @@ function makeRoadBridge(road){
   const width=Math.max(8,(road[0]||5)+2.8),deckMat=new THREE.MeshLambertMaterial({color:0x888b8d}),
    sideMat=new THREE.MeshLambertMaterial({color:0xb9b9b4}),railMat=new THREE.MeshLambertMaterial({color:0x44494c}),
    pierMat=new THREE.MeshLambertMaterial({color:0x777b7c});
-  const g=new THREE.Group(),span=end-start,steps=Math.max(2,Math.ceil(span/7)),samples=[];
+  const g=new THREE.Group(),span=end-start,steps=Math.max(2,Math.ceil(span/4)),samples=[];
   const deckY=d=>.15+5.4*Math.sin(Math.PI*Math.max(0,Math.min(1,(d-start)/span)));
   for(let j=0;j<=steps;j++)samples.push(pathAtDistance(p,cum,start+span*j/steps));
   const elevationSamples=samples.map(q=>({...q,y:deckY(q.d)}));bridgeRoutes.push({samples:elevationSamples,width});
   const unitBox=new THREE.BoxGeometry(1,1,1),deck=new THREE.InstancedMesh(unitBox,deckMat,steps),
-   walls=new THREE.InstancedMesh(unitBox,sideMat,steps*2),rails=new THREE.InstancedMesh(unitBox,railMat,steps*2),
+   walls=new THREE.InstancedMesh(unitBox,sideMat,steps*2),rails=new THREE.InstancedMesh(unitBox,railMat,steps*4),
    dummy=new THREE.Object3D();
   const place=(mesh,index,w,h,l,x,y,z,yaw)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,l);dummy.rotation.set(0,yaw,0);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix)};
   let wi=0,ri=0;
@@ -99,8 +99,9 @@ function makeRoadBridge(road){
    const nx=Math.cos(yaw),nz=-Math.sin(yaw),off=width/2-.2;
    for(const side of [-1,1]){
     const rx=cx+nx*off*side,rz=cz+nz*off*side;
-    place(walls,wi,.32,.78,len+.35,rx,top+.37,rz,yaw);wi++;
-    place(rails,ri,.12,.12,len+.4,rx,top+.82,rz,yaw);ri++;
+    place(walls,wi,.16,.92,.22,rx,top+.46,rz,yaw);wi++;
+    place(rails,ri,.10,.12,len+.4,rx,top+.86,rz,yaw);ri++;
+    place(rails,ri,.10,.10,len+.4,rx,top+.43,rz,yaw);ri++;
    }
   }
   deck.instanceMatrix.needsUpdate=true;walls.instanceMatrix.needsUpdate=true;rails.instanceMatrix.needsUpdate=true;
