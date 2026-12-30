@@ -317,6 +317,16 @@ function addDhakaStreetDetails(){
    else {const r=makeRickshaw();r.position.set(x,0,z);r.rotation.y=p.h+(side<0?Math.PI:0);sc.add(r);structures.push({group:r,x,z});cityProps++}
   }
  });
+ roads.slice(0,8).forEach((o,ri)=>{
+  if(o.q.L<150)return;
+  const a=at(o.q,Math.min(18,o.q.L*.08)),b=at(o.q,Math.min(o.q.L-12,Math.max(140,o.q.L*.62)));
+  for(const side of [-1,1]){
+   const off=o.width/2+4,nx0=Math.cos(a.h)*off*side,nz0=-Math.sin(a.h)*off*side,nx1=Math.cos(b.h)*off*side,nz1=-Math.sin(b.h)*off*side;
+   const p0=new THREE.Vector3(a.x+nx0,8.2,a.z+nz0),p1=new THREE.Vector3(b.x+nx1,8.2,b.z+nz1),mid=p0.clone().lerp(p1,.5);mid.y-=2.0;
+   const curve=new THREE.CatmullRomCurve3([p0,mid,p1]),wire=new THREE.Mesh(new THREE.TubeGeometry(curve,24,.025,4,false),new THREE.MeshBasicMaterial({color:0x303438}));
+   sc.add(wire);structures.push({group:wire,x:mid.x,z:mid.z});cityProps++;
+  }
+ });
 }
 
 function putHouse(model,p,w,d){const o=model.clone(true);o.updateMatrixWorld(true);let bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());if(!sz.x||!sz.y||!sz.z)return null;const target=w/d,normal=sz.x/sz.z,rotated=sz.z/sz.x;if(Math.abs(Math.log(rotated/target))<Math.abs(Math.log(normal/target)))o.rotation.y=Math.PI/2;o.updateMatrixWorld(true);bb.setFromObject(o);sz=bb.getSize(new THREE.Vector3());const k=Math.min(w*.86/sz.x,d*.86/sz.z);const center=bb.getCenter(new THREE.Vector3());o.position.set(-center.x*k,-bb.min.y*k,-center.z*k);o.scale.setScalar(k);const xs=p.map(q=>q.x),zs=p.map(q=>q.y),g=new THREE.Group();g.position.set((Math.min(...xs)+Math.max(...xs))/2,0,(Math.min(...zs)+Math.max(...zs))/2);g.add(o);return g}
@@ -387,6 +397,17 @@ function build(){
   const levels=currentMap==='dhaka-west'?2+(i*17%5):currentMap==='lalbagh'?2+(i*13%4):1+(i*7%3==0?1:0);
   const h=urban?3.15*levels:3.2*(a[0]||levels),palette=urban?['#d5c2a5','#b8a28c','#c8c1ac','#dfc9ad','#aab5b2','#c4a18c']:['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'],c=palette[i%palette.length];
   p.forEach((q,j)=>{const nn=p[(j+1)%p.length];quad(t,[q.x,0,q.y],[nn.x,0,nn.y],[nn.x,h,nn.y],[q.x,h,q.y],c)});
+  if(urban&&i%2===0){
+   const floors=Math.max(1,Math.floor(h/3.15));
+   for(let e=0;e<p.length;e++){
+    const a=p[e],b=p[(e+1)%p.length],dx=b.x-a.x,dz=b.y-a.y,len=Math.hypot(dx,dz);if(len<5.8)continue;
+    const count=Math.min(2,Math.max(1,Math.floor(len/5.5))),winW=Math.min(1.25,len/(count+1)*.55),ux=dx/len,uz=dz/len;
+    for(let row=1;row<floors;row++)for(let wj=0;wj<count;wj++){
+     const along=(wj+1)/(count+1),cx=a.x+dx*along,cz=a.y+dz*along,y0=row*3.15+.78,y1=y0+1.25,x1=cx-ux*winW/2,z1=cz-uz*winW/2,x2=cx+ux*winW/2,z2=cz+uz*winW/2;
+     quad(t,[x1,y0,z1],[x2,y0,z2],[x2,y1,z2],[x1,y1,z1],'#385665');
+    }
+   }
+  }
   flat(p,h,urban?'#a5a39d':i%3?'#8d8f93':'#9a5540');
   if(urban&&i%11===0&&w>5&&d>5){
    const cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2,rad=Math.max(.55,Math.min(1.15,Math.min(w,d)*.16)),tank=new THREE.Group();
