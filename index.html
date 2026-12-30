@@ -15,8 +15,19 @@ canvas{display:block}
 button{font:700 18px 'Hind Siliguri',sans-serif;color:#fff;background:#c8102e;border:2px solid #fff;border-radius:8px;width:56px;height:50px;touch-action:none}
 #pad,#act{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:5px}
 #pad{left:8px;grid-template-columns:repeat(3,56px)}#act{right:8px}
+
+#loading-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 30%,#174b42 0%,#092b2b 58%,#061b25 100%);color:#fff;transition:opacity .6s ease,visibility .6s ease}
+#loading-screen.loaded{opacity:0;visibility:hidden;pointer-events:none}
+.loading-card{width:min(390px,100%);text-align:center}
+.loading-logo{width:104px;height:104px;margin:0 auto 18px;filter:drop-shadow(0 8px 18px #0008)}
+.loading-brand{font-size:clamp(25px,7vw,34px);font-weight:700;letter-spacing:.4px;line-height:1.2}
+.loading-tagline{font-size:14px;color:#c9e6dc;margin-top:7px}
+.loading-track{height:11px;border:1px solid #b7d8ca66;border-radius:20px;background:#ffffff20;overflow:hidden;margin-top:30px}
+#loading-bar{height:100%;width:0%;border-radius:20px;background:linear-gradient(90deg,#e5b52e,#fff0a6,#e5b52e);transition:width .25s ease}
+.loading-meta{display:flex;justify-content:space-between;gap:12px;margin-top:11px;font-size:13px;color:#d6e8df}
+#loading-percent{font-weight:700;color:#fff}
 </style></head><body>
-<div id="hud" class="p"><b id="d"></b><span id="h"></span><br><span id="m"></span></div>
+<div id="loading-screen" role="status" aria-live="polite"><div class="loading-card"><svg class="loading-logo" viewBox="0 0 120 120" role="img" aria-label="Bangladesh Limitless logo"><defs><linearGradient id="crest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4d35e"/><stop offset="1" stop-color="#c78d20"/></linearGradient></defs><path d="M60 5 105 22v34c0 29-18 48-45 59C33 104 15 85 15 56V22Z" fill="#f7f4e9" stroke="url(#crest)" stroke-width="4"/><path d="M60 13 97 27v29c0 23-14 39-37 49C37 95 23 79 23 56V27Z" fill="#006a4e"/><circle cx="60" cy="55" r="22" fill="#f42a41"/><path d="M35 78c11-8 17-14 25-14s15 6 25 14" fill="none" stroke="#f4d35e" stroke-width="3" stroke-linecap="round"/><path d="M35 86h50" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><div class="loading-brand">BANGLADESH LIMITLESS</div><div class="loading-tagline">বাংলাদেশের পথে, নিজের অ্যাডভেঞ্চার</div><div class="loading-track"><div id="loading-bar"></div></div><div class="loading-meta"><span id="loading-status">গেম প্রস্তুত হচ্ছে…</span><span id="loading-percent">0%</span></div></div></div><div id="hud" class="p"><b id="d"></b><span id="h"></span><br><span id="m"></span></div>
 <canvas id="map" class="p" width="130" height="170"></canvas>
 <select id="sel" class="p" aria-label="জেলা বেছে নিন"></select>
 <div id="pad"><i></i><button data-k="w">▲</button><i></i><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
@@ -287,9 +298,13 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||m
  $('m').textContent=trainRole?(trainRole.type==='driver'?'ট্রেন চালাচ্ছেন — ▲ এগোবে, ▼ থামাবে; F চাপলে নামবেন':'ট্রেনে যাত্রী — F চাপলে নামবেন'):gate?'রেল গেট বন্ধ, ট্রেন যাচ্ছে':driving?names[driving.t]+', গতি '+Math.abs(spd*3|0):access?.engine?'ইঞ্জিনের সামনে F চাপুন — চালক হোন':access?.coach?'বগির পাশে F চাপুন — যাত্রী হোন':closed?'ট্রেন স্টেশনে থামছে':'গাড়ি বা ট্রেনের কাছে গিয়ে F চাপুন';
  const actionButton=document.querySelector('#act button');actionButton.textContent=trainRole?'নামুন':access?.engine?'চালক':access?.coach?'যাত্রী':'F';
  drawMap(p);R.render(sc,cam);requestAnimationFrame(loop)}
-document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).then(()=>{$('d').textContent='লোড হচ্ছে…';const L=new THREE.GLTFLoader;return Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','cha','hero','colorful_house','modern_house','apartment_building'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
+const loadingBar=document.getElementById('loading-bar'),loadingPercent=document.getElementById('loading-percent'),loadingStatus=document.getElementById('loading-status');
+document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).then(()=>{const L=new THREE.GLTFLoader,modelNames=['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','cha','hero','colorful_house','modern_house','apartment_building'];let loaded=0;
+ const updateLoading=()=>{const pct=Math.round(loaded/modelNames.length*100);loadingBar.style.width=pct+'%';loadingPercent.textContent=pct+'%';loadingStatus.textContent=loaded===modelNames.length?'গেম প্রস্তুত!':'৩ডি মডেল প্রস্তুত হচ্ছে ('+loaded+'/'+modelNames.length+')'};
+ updateLoading();
+ return Promise.all(modelNames.map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
  if(n=='hero')return setupHero(g.scene);
  if(HOUSE_MODELS.includes(n)){TPL[n]=g.scene;return}
- const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)
-}).catch(e=>{if(HOUSE_MODELS.includes(n)){console.warn('Optional building model failed:',n,e);return}throw e})))}).then(()=>{spawn();go(D[0]);loop()}).catch(e=>{$('d').textContent='মডেল লোড হয়নি';$('h').textContent=String(e.message||e)});
+ const spec=SPEC[n];TPL[n]=spec?fit(g.scene,spec[0],spec[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)
+ }).catch(e=>{if(HOUSE_MODELS.includes(n)){console.warn('Optional building model failed:',n,e);return}throw e}).finally(()=>{loaded++;updateLoading()})))}).then(()=>{loadingStatus.textContent='গেম শুরু হচ্ছে…';setTimeout(()=>{document.getElementById('loading-screen').classList.add('loaded');setTimeout(()=>document.getElementById('loading-screen').remove(),650)},350);spawn();go(D[0]);loop()}).catch(e=>{loadingStatus.textContent='মডেল লোড হয়নি: '+String(e.message||e);loadingPercent.textContent='ত্রুটি';});
 </script></body></html>
