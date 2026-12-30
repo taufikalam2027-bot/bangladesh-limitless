@@ -88,26 +88,36 @@ function makeRoadBridge(road){
   const deckY=d=>.15+5.4*Math.sin(Math.PI*Math.max(0,Math.min(1,(d-start)/span)));
   for(let j=0;j<=steps;j++)samples.push(pathAtDistance(p,cum,start+span*j/steps));
   const elevationSamples=samples.map(q=>({...q,y:deckY(q.d)}));bridgeRoutes.push({samples:elevationSamples,width});
+  const unitBox=new THREE.BoxGeometry(1,1,1),deck=new THREE.InstancedMesh(unitBox,deckMat,steps),
+   walls=new THREE.InstancedMesh(unitBox,sideMat,steps*2),rails=new THREE.InstancedMesh(unitBox,railMat,steps*2),
+   dummy=new THREE.Object3D();
+  const place=(mesh,index,w,h,l,x,y,z,yaw)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,l);dummy.rotation.set(0,yaw,0);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix)};
+  let wi=0,ri=0;
   for(let j=1;j<samples.length;j++){
    const a=samples[j-1],b=samples[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz),cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,top=(deckY(a.d)+deckY(b.d))/2;
-   bridgeBox(g,deckMat,width,.82,len+.45,cx,top-.41,cz,yaw);
+   place(deck,j-1,width,.82,len+.45,cx,top-.41,cz,yaw);
    const nx=Math.cos(yaw),nz=-Math.sin(yaw),off=width/2-.2;
    for(const side of [-1,1]){
     const rx=cx+nx*off*side,rz=cz+nz*off*side;
-    bridgeBox(g,sideMat,.32,.78,len+.35,rx,top+.37,rz,yaw);
-    bridgeBox(g,railMat,.12,.12,len+.4,rx,top+.82,rz,yaw);
+    place(walls,wi,.32,.78,len+.35,rx,top+.37,rz,yaw);wi++;
+    place(rails,ri,.12,.12,len+.4,rx,top+.82,rz,yaw);ri++;
    }
   }
-  const pierPositions=waterSpan>95?[.2,.5,.8]:[.5];
+  deck.instanceMatrix.needsUpdate=true;walls.instanceMatrix.needsUpdate=true;rails.instanceMatrix.needsUpdate=true;
+  g.add(deck,walls,rails);
+  const pierPositions=waterSpan>95?[.2,.5,.8]:[.5],pierCount=pierPositions.length*2,
+   columns=new THREE.InstancedMesh(unitBox,pierMat,pierCount),caps=new THREE.InstancedMesh(unitBox,pierMat,pierCount);
+  let pi=0;
   for(const f of pierPositions){
-   const d=waterStart+waterSpan*f,q=pathAtDistance(p,cum,d),top=deckY(d),off=width/2-1.0,yaw=q.h,nx=Math.cos(yaw),nz=-Math.sin(yaw);
-   const ph=top-1.15;if(ph<1.4)continue;
+   const d=waterStart+waterSpan*f,q=pathAtDistance(p,cum,d),top=deckY(d),off=width/2-1.0,yaw=q.h,nx=Math.cos(yaw),nz=-Math.sin(yaw),ph=top-1.15;
+   if(ph<1.4)continue;
    for(const side of [-1,1]){
     const x=q.x+nx*off*side,z=q.z+nz*off*side;
-    bridgeBox(g,pierMat,1.25,ph,1.7,x,.18+ph/2,z,yaw);
-    bridgeBox(g,pierMat,1.75,.48,2.2,x,top-1.02,z,yaw);
+    place(columns,pi,1.25,ph,1.7,x,.18+ph/2,z,yaw);
+    place(caps,pi,1.75,.48,2.2,x,top-1.02,z,yaw);pi++;
    }
   }
+  columns.count=pi;caps.count=pi;columns.instanceMatrix.needsUpdate=true;caps.instanceMatrix.needsUpdate=true;g.add(columns,caps);
   const mid=pathAtDistance(p,cum,(start+end)/2);sc.add(g);structures.push({group:g,x:mid.x,z:mid.z});bridgeCount++;
  }
 }
