@@ -219,7 +219,7 @@ function addMapBoats(){
   }
   flush();
  });
- if(!routes.length){
+ if(!routes.length&&currentMap!=='lalbagh'){
   const candidates=waterPolys.map(p=>polygonCentreline(p)).filter(Boolean).sort((a,b)=>b.length-a.length);
   candidates.slice(0,2).forEach(addRoute);
  }
@@ -276,6 +276,7 @@ function makeRickshaw(){
  return g;
 }
 function addRiverAccess(){
+ if(!data.l||!data.l.length)return 0;
  const area=p=>{let sum=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];sum+=a.x*b.y-b.x*a.y}return Math.abs(sum/2)};
  const large=waterPolys.map(p=>({p,area:area(p)})).filter(o=>o.area>1200).sort((a,b)=>b.area-a.area).slice(0,4);
  let made=0;
