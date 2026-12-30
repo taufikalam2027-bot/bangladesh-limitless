@@ -37,9 +37,9 @@ function drive(v,dt){if(v.free)return;const q=v.q,p=at(q,v.s),h=v.dir>0?p.h:p.h+
  const ahead=(t,l,w)=>{const dx=t.x-v.position.x,dz=t.z-v.position.z,a=dx*fx+dz*fz;return a>0&&a<v.L/2+l&&Math.abs(dx*fz-dz*fx)<v.W/2+w};
  const stop=(!driving&&ahead(me.position,5,.8))||npc.some(u=>u!=v&&Math.cos(u.rotation.y-h)>.5&&ahead(u.position,u.L/2+2,.2));
  if(!stop){v.s+=v.dir*7*dt;if(v.s>q.L){v.s=q.L;v.dir=-1}if(v.s<0){v.s=0;v.dir=1}}
- v.position.set(p.x+fz*o,0,p.z-fx*o);v.rotation.y=h}
+ const vx=p.x+fz*o,vz=p.z-fx*o;v.position.set(vx,bridgeSurfaceY(vx,vz),vz);v.rotation.y=h}
 const local=(v,x,z)=>{const dx=x-v.position.x,dz=z-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);return[Math.abs(dx*a+dz*c),Math.abs(dx*c-dz*a)]};
-let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0,treeCount=0,waterPolys=[],currentMap="meherpur",bridgeCount=0,swimming=false,jumpV=0,cityProps=0;
+let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0,treeCount=0,waterPolys=[],currentMap="meherpur",bridgeCount=0,swimming=false,jumpV=0,cityProps=0,roadBuildingsRemoved=0;
 const S=200,key=(x,z)=>Math.floor(x/S)+','+Math.floor(z/S);
 const tile=(x,z)=>tiles[key(x,z)]||(tiles[key(x,z)]={v:[],c:[],b:[],objs:[],lines:[],roadLines:[],trees:[],treeGroup:null});
 const col=new THREE.Color;
@@ -285,7 +285,6 @@ function indexBuilding(p){
 function pointSegmentDistance(x,z,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-ax-t*dx,z-az-t*dz)}
 function polygonEdgeDistance(p,x,z){let best=Infinity;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];best=Math.min(best,pointSegmentDistance(x,z,a.x,a.y,b.x,b.y))}return best}
 function addMapTrees(){
- const waterPolys=(data.w||[]).map(a=>pts(a));
  const target=Math.min(1500,Math.max(80,Math.round(Math.sqrt(data.b.length)*7)));
  const stride=Math.max(1,Math.floor(data.b.length/target));
  let seed=(data.b.length*1664525+(data.r.length||1)*1013904223)>>>0;
@@ -332,16 +331,27 @@ function addTreeInstances(t){
 function build(){
  data.w.forEach(a=>flat(pts(a),.05,'#3b8fc0'));
  data.l.forEach(a=>line(pts(a),8,.04,'#3b8fc0'));
- data.r.forEach((a,i)=>line(pts(a,1),a[0],.1+(i%9)*.003,a[0]<3?'#9a8a6a':'#4a4b50'));
+ data.r.forEach((a,i)=>line(pts(a,1),a[0],.1+(i%9)*.003,a[0]<3?'#9a8a6a':'#4a4b50',true));
+ data.r.forEach(a=>makeRoadBridge(a));
  data.t.forEach(a=>{line(pts(a),4,.14,'#5a4a3a');line(pts(a),1.6,.16,'#aaaaaa')});
  data.b.forEach((a,i)=>{
   const p=pts(a,1);if(p.length<3)return;
+  if(buildingOnRoad(p)){removedBuildings++;return}
   const xs=p.map(q=>q.x),zs=p.map(q=>q.y),w=Math.max(...xs)-Math.min(...xs),d=Math.max(...zs)-Math.min(...zs),t=tile(p[0].x,p[0].y),models=['colorful_house','modern_house','apartment_building'];
-  if(w*d>=35&&w*d<=500&&w>=4&&d>=4&&i%337===0){const name=models[Math.floor(i/337)%models.length],model=TPL[name];if(model){const house=putHouse(model,p,w,d);if(house){sc.add(house);t.objs.push(house);indexBuilding(p);return}}}
-  const h=3.2*(a[0]||1+(i*7%3==0)),c=['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'][i%6];
+  const urban=currentMap==='dhaka-west'||currentMap==='lalbagh',modelRate=currentMap==='dhaka-west'?90:currentMap==='lalbagh'?75:337;
+  if(w*d>=35&&w*d<=500&&w>=4&&d>=4&&i%modelRate===0){const name=models[Math.floor(i/modelRate)%models.length],model=TPL[name];if(model){const house=putHouse(model,p,w,d);if(house){sc.add(house);t.objs.push(house);indexBuilding(p);return}}}
+  const levels=currentMap==='dhaka-west'?2+(i*17%5):currentMap==='lalbagh'?2+(i*13%4):1+(i*7%3==0?1:0);
+  const h=urban?3.15*levels:3.2*(a[0]||levels),palette=urban?['#d5c2a5','#b8a28c','#c8c1ac','#dfc9ad','#aab5b2','#c4a18c']:['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'],c=palette[i%palette.length];
   p.forEach((q,j)=>{const nn=p[(j+1)%p.length];quad(t,[q.x,0,q.y],[nn.x,0,nn.y],[nn.x,h,nn.y],[q.x,h,q.y],c)});
-  flat(p,h,i%3?'#8d8f93':'#9a5540');indexBuilding(p)
+  flat(p,h,urban?'#a5a39d':i%3?'#8d8f93':'#9a5540');
+  if(urban&&i%11===0&&w>5&&d>5){
+   const cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2,rad=Math.max(.55,Math.min(1.15,Math.min(w,d)*.16)),tank=new THREE.Group();
+   const body=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,1.45,10),new THREE.MeshLambertMaterial({color:0x617f92}));body.position.y=h+.9;tank.add(body);
+   const cap=new THREE.Mesh(new THREE.CylinderGeometry(rad*1.04,rad*1.04,.13,10),new THREE.MeshLambertMaterial({color:0x394f5b}));cap.position.y=h+1.68;tank.add(cap);tank.position.set(cx,0,cz);sc.add(tank);t.objs.push(tank);
+  }
+  indexBuilding(p)
  });
+ roadBuildingsRemoved=removedBuildings;
  treeCount=addMapTrees();
  for(const k in tiles){
   const t=tiles[k],g=new THREE.BufferGeometry();
@@ -349,6 +359,7 @@ function build(){
   g.setAttribute('color',new THREE.Float32BufferAttribute(t.c,3));g.computeVertexNormals();
   t.m=new THREE.Mesh(g,mat);[t.x,t.z]=k.split(',').map(n=>(+n+.5)*S);sc.add(t.m);addTreeInstances(t)
  }
+ addDhakaStreetDetails();
 }
 function inPoly(p,x,z){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.y>z)!=(b.y>z)&&x<(b.x-a.x)*(z-a.y)/(b.y-a.y)+a.x)c=!c}return c}
 function blocked(x,z){for(const dx of[-60,0,60])for(const dz of[-60,0,60]){const t=tiles[key(x+dx,z+dz)];if(t&&t.b.some(p=>inPoly(p,x,z)))return true}return false}
