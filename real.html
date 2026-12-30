@@ -39,7 +39,7 @@ function drive(v,dt){if(v.free)return;const q=v.q,p=at(q,v.s),h=v.dir>0?p.h:p.h+
  if(!stop){v.s+=v.dir*7*dt;if(v.s>q.L){v.s=q.L;v.dir=-1}if(v.s<0){v.s=0;v.dir=1}}
  const vx=p.x+fz*o,vz=p.z-fx*o;v.position.set(vx,bridgeSurfaceY(vx,vz),vz);v.rotation.y=h}
 const local=(v,x,z)=>{const dx=x-v.position.x,dz=z-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);return[Math.abs(dx*a+dz*c),Math.abs(dx*c-dz*a)]};
-let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0,treeCount=0,waterPolys=[],currentMap="meherpur",bridgeCount=0,swimming=false,jumpV=0,cityProps=0,roadBuildingsRemoved=0;
+let sc,tiles,me,driving=null,yaw=0,spd=0,data,ready=false,job=0,treeCount=0,waterPolys=[],waterRegions=[],currentMap="meherpur",bridgeCount=0,swimming=false,jumpV=0,cityProps=0,roadBuildingsRemoved=0;
 const S=200,key=(x,z)=>Math.floor(x/S)+','+Math.floor(z/S);
 const tile=(x,z)=>tiles[key(x,z)]||(tiles[key(x,z)]={v:[],c:[],b:[],objs:[],lines:[],roadLines:[],trees:[],treeGroup:null});
 const col=new THREE.Color;
@@ -52,7 +52,9 @@ function line(p,w,y,hex,waterAware=false){for(let i=1;i<p.length;i++){const a=p[
  const seg=[a.x,a.y,b.x,b.y,w],steps=Math.max(1,Math.ceil(L/80));let prev='';
  for(let j=0;j<=steps;j++){const f=j/steps,ix=Math.floor((a.x+dx*f)/S),iz=Math.floor((a.y+dz*f)/S),k=ix+','+iz;if(k!==prev){tile((ix+.5)*S,(iz+.5)*S).lines.push(seg);if(waterAware)tile((ix+.5)*S,(iz+.5)*S).roadLines.push(seg);prev=k}}
 }}
-function isWaterPoint(x,z){return waterPolys.some(p=>p.length>=3&&inPoly(p,x,z))}
+function waterBounds(p){const xs=p.map(q=>q.x),zs=p.map(q=>q.y);return{x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}}
+function prepareWater(raw){waterPolys=(raw||[]).map(a=>pts(a));waterRegions=waterPolys.map(p=>({p,...waterBounds(p)}))}
+function isWaterPoint(x,z){for(const w of waterRegions){if(x>=w.x0&&x<=w.x1&&z>=w.z0&&z<=w.z1&&w.p.length>=3&&inPoly(w.p,x,z))return true}return false}
 function pathAtDistance(p,cum,d){
  const total=cum[cum.length-1],v=Math.max(0,Math.min(total,d));let i=1;
  while(i<cum.length-1&&cum[i]<v)i++;
@@ -125,16 +127,16 @@ function buildingOnRoad(p){
 
 
 function bridgeSurfaceY(x,z){
- let best=Infinity,height=0;
+ let best=Infinity,height=0,bestWidth=6;
  for(const route of bridgeRoutes){
   const a=route.samples;
   for(let i=1;i<a.length;i++){
    const p=a[i-1],q=a[i],dx=q.x-p.x,dz=q.z-p.z,t=Math.max(0,Math.min(1,((x-p.x)*dx+(z-p.z)*dz)/(dx*dx+dz*dz||1)));
    const px=p.x+t*dx,pz=p.z+t*dz,d=Math.hypot(x-px,z-pz);
-   if(d<best){best=d;height=p.y+(q.y-p.y)*t}
+   if(d<best){best=d;height=p.y+(q.y-p.y)*t;bestWidth=route.width/2+1}
   }
  }
- return best<Math.max(3,bridgeRoutes.reduce((m,r)=>Math.max(m,r.width/2+1),0))?height:0;
+ return best<bestWidth?height:0;
 }
 function pathFromPoints(points){
  const p=points.map(q=>new THREE.Vector2(q.x,q.z)),len=[0];
@@ -291,7 +293,7 @@ function addMapTrees(){
  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  const placed=[],treeGrid=new Map;
  function isBlocked(x,z){
-  for(const p of waterPolys)if(p.length>=3&&inPoly(p,x,z))return true;
+  for(const w of waterRegions)if(x>=w.x0&&x<=w.x1&&z>=w.z0&&z<=w.z1&&inPoly(w.p,x,z))return true;
   const ix=Math.floor(x/S),iz=Math.floor(z/S);
   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
    const t=tiles[(ix+dx)+','+(iz+dz)];if(!t)continue;
@@ -367,7 +369,7 @@ function blocked(x,z){for(const dx of[-60,0,60])for(const dz of[-60,0,60]){const
 function box(g,hex,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:hex}));m.position.set(x,y,z);g.add(m)}
 async function load(name){if(!AVAILABLE_MAPS.has(name)){$('msg').textContent='🔒 এই জেলার ম্যাপ ফাইল এখনো যোগ করা হয়নি';return}ready=false;const id=++job;treeCount=0;$('msg').textContent='ম্যাপ লোড হচ্ছে…';
  let d;try{const r=await fetch(MAPS+name+'.json');if(!r.ok)throw 0;d=await r.json()}catch(e){$('msg').textContent='ম্যাপ ফাইল পাওয়া যায়নি: maps/'+name+'.json';return}
- if(id!=job)return;data=d;currentMap=name;waterPolys=(data.w||[]).map(a=>pts(a));tiles={};structures=[];bridgeRoutes=[];boats=[];splashes=[];bridgeCount=0;cityProps=0;roadBuildingsRemoved=0;swimming=false;jumpV=0;T=0;sc=new THREE.Scene();sc.background=new THREE.Color(name==='dhaka-west'||name==='lalbagh'?'#a8c7d8':'#9fd0e8');sc.fog=new THREE.Fog(sc.background,150,480);
+ if(id!=job)return;data=d;currentMap=name;prepareWater(data.w);tiles={};structures=[];bridgeRoutes=[];boats=[];splashes=[];bridgeCount=0;cityProps=0;roadBuildingsRemoved=0;swimming=false;jumpV=0;T=0;sc=new THREE.Scene();sc.background=new THREE.Color(name==='dhaka-west'||name==='lalbagh'?'#a8c7d8':'#9fd0e8');sc.fog=new THREE.Fog(sc.background,150,480);
  sc.add(new THREE.HemisphereLight(0xffffff,0x55663a,.95));const s=new THREE.DirectionalLight(0xfff0cc,.45);s.position.set(1,2,1);sc.add(s);
  const g=new THREE.Mesh(new THREE.PlaneGeometry(6e4,6e4),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));g.rotation.x=-Math.PI/2;sc.add(g);build();
  let best,bd=1e18;data.r.forEach(a=>{if(a[0]<3)return;for(let i=1;i<a.length-2;i+=2){const q=a[i]**2+a[i+1]**2;if(q<bd){bd=q;best=[a[i],a[i+1],Math.atan2(a[i+2]-a[i],a[i+3]-a[i+1])]}}});
