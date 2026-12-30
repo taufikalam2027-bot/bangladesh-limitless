@@ -403,23 +403,37 @@ function build(){
   const p=pts(a,1);if(p.length<3)return;
   if(buildingOnRoad(p)){removedBuildings++;return}
   const xs=p.map(q=>q.x),zs=p.map(q=>q.y),w=Math.max(...xs)-Math.min(...xs),d=Math.max(...zs)-Math.min(...zs),cx0=(Math.min(...xs)+Math.max(...xs))/2,cz0=(Math.min(...zs)+Math.max(...zs))/2,t=tile(p[0].x,p[0].y),models=['colorful_house','modern_house','apartment_building'];
-  const urban=currentMap==='dhaka-west'||currentMap==='lalbagh',modelRate=currentMap==='dhaka-west'?90:currentMap==='lalbagh'?75:337;
+  const urban=currentMap==='dhaka-west'||currentMap==='lalbagh',modelRate=currentMap==='dhaka-west'?12:currentMap==='lalbagh'?10:currentMap==='meherpur'?180:90;
   if(w*d>=35&&w*d<=500&&w>=4&&d>=4&&i%modelRate===0){const name=models[Math.floor(i/modelRate)%models.length],model=TPL[name];if(model){const house=putHouse(model,p,w,d);if(house){sc.add(house);t.objs.push(house);indexBuilding(p);return}}}
   const levels=currentMap==='dhaka-west'?2+(i*17%5):currentMap==='lalbagh'?2+(i*13%4):1+(i*7%3==0?1:0);
   const h=urban?3.15*levels:3.2*(a[0]||levels),palette=urban?['#d5c2a5','#b8a28c','#c8c1ac','#dfc9ad','#aab5b2','#c4a18c']:['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'],c=palette[i%palette.length];
   p.forEach((q,j)=>{const nn=p[(j+1)%p.length];quad(t,[q.x,0,q.y],[nn.x,0,nn.y],[nn.x,h,nn.y],[q.x,h,q.y],c)});
-  if(urban&&i%2===0){
+  if(urban){
    const floors=Math.max(1,Math.floor(h/3.15));
    for(let e=0;e<p.length;e++){
     const a=p[e],b=p[(e+1)%p.length],dx=b.x-a.x,dz=b.y-a.y,len=Math.hypot(dx,dz);if(len<5.8)continue;
     const count=Math.min(2,Math.max(1,Math.floor(len/5.5))),winW=Math.min(1.25,len/(count+1)*.55),ux=dx/len,uz=dz/len;
     for(let row=1;row<floors;row++)for(let wj=0;wj<count;wj++){
      const along=(wj+1)/(count+1),cx=a.x+dx*along,cz=a.y+dz*along,y0=row*3.15+.78,y1=y0+1.25,ox=cx-cx0,oz=cz-cz0,norm=Math.hypot(ox,oz)||1,offX=ox/norm*.035,offZ=oz/norm*.035,x1=cx-ux*winW/2+offX,z1=cz-uz*winW/2+offZ,x2=cx+ux*winW/2+offX,z2=cz+uz*winW/2+offZ;
-     quad(t,[x1,y0,z1],[x2,y0,z2],[x2,y1,z2],[x1,y1,z1],'#385665');
+     quad(t,[x1,y0,z1],[x2,y0,z2],[x2,y1,z2],[x1,y1,z1],'#284653');
+     const fx=.07,fy=.09,lerp=(u,v,k)=>u+(v-u)*k;
+     const xa=lerp(x1,x2,fx),za=lerp(z1,z2,fx),xb=lerp(x1,x2,1-fx),zb=lerp(z1,z2,1-fx),ya=y0+fy,yb=y1-fy;
+     quad(t,[x1,y0,z1],[x2,y0,z2],[xb,y0+.08,zb],[xa,y0+.08,za],'#d8d0bd');
+     quad(t,[x1,y1,z1],[x2,y1,z2],[xb,y1-.08,zb],[xa,y1-.08,za],'#d8d0bd');
+     quad(t,[x1,y0,z1],[xa,y0+.08,za],[xa,y1-.08,za],[x1,y1,z1],'#d8d0bd');
+     quad(t,[xb,y0+.08,zb],[x2,y0,z2],[x2,y1,z2],[xb,y1-.08,zb],'#d8d0bd');
+     if(row===1&&wj===0&&e===0&&len>7){
+      const doorW=Math.min(1.35,winW*1.2),dx1=cx-ux*doorW/2+offX,dz1=cz-uz*doorW/2+offZ,dx2=cx+ux*doorW/2+offX,dz2=cz+uz*doorW/2+offZ;
+      quad(t,[dx1,.05,dz1],[dx2,.05,dz2],[dx2,2.35,dz2],[dx1,2.35,dz1],'#49382d');
+     }
     }
    }
   }
-  flat(p,h,urban?'#a5a39d':i%3?'#8d8f93':'#9a5540');
+  if(urban){
+   const parapet=.48;
+   p.forEach((q,j)=>{const nn=p[(j+1)%p.length];quad(t,[q.x,h,q.y],[nn.x,h,nn.y],[nn.x,h+parapet,nn.y],[q.x,h+parapet,q.y],'#8d8a82')});
+   flat(p,h+parapet,'#b8b2a7');
+  }else flat(p,h,i%3?'#8d8f93':'#9a5540');
   if(urban&&i%11===0&&w>5&&d>5){
    const cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2,rad=Math.max(.55,Math.min(1.15,Math.min(w,d)*.16)),tank=new THREE.Group();
    const body=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,1.45,10),new THREE.MeshLambertMaterial({color:0x617f92}));body.position.y=h+.9;tank.add(body);
