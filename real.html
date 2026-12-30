@@ -85,7 +85,7 @@ function makeRoadBridge(road){
    sideMat=new THREE.MeshLambertMaterial({color:0xb9b9b4}),railMat=new THREE.MeshLambertMaterial({color:0x44494c}),
    pierMat=new THREE.MeshLambertMaterial({color:0x777b7c});
   const g=new THREE.Group(),span=end-start,steps=Math.max(2,Math.ceil(span/4)),samples=[];
-  const deckY=d=>.15+5.4*Math.sin(Math.PI*Math.max(0,Math.min(1,(d-start)/span)));
+  const deckY=d=>.15+6.2*Math.sin(Math.PI*Math.max(0,Math.min(1,(d-start)/span)));
   for(let j=0;j<=steps;j++)samples.push(pathAtDistance(p,cum,start+span*j/steps));
   const elevationSamples=samples.map(q=>({...q,y:deckY(q.d)}));bridgeRoutes.push({samples:elevationSamples,width});
   const unitBox=new THREE.BoxGeometry(1,1,1),deck=new THREE.InstancedMesh(unitBox,deckMat,steps),
