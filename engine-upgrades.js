@@ -698,6 +698,103 @@ function installEngineUpgrades() {
     return baseBuild();
   };
 
+
+  let activeMapBounds = null;
+  function calculateActiveMapBounds() {
+    const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    const include = (raw, start) => {
+      for (let i = start; i < raw.length - 1; i += 2) {
+        const x = Number(raw[i]), z = Number(raw[i + 1]);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+        bounds.minX = Math.min(bounds.minX, x);
+        bounds.maxX = Math.max(bounds.maxX, x);
+        bounds.minZ = Math.min(bounds.minZ, z);
+        bounds.maxZ = Math.max(bounds.maxZ, z);
+      }
+    };
+    (data.r || []).forEach(a => include(a, 1));
+    (data.b || []).forEach(a => include(a, 1));
+    (data.w || []).forEach(a => include(a, 0));
+    (data.l || []).forEach(a => include(a, 0));
+    (data.t || []).forEach(a => include(a, 0));
+    if (!Number.isFinite(bounds.minX)) return null;
+    const pad = currentMap === "kushtia" ? 260 : 120;
+    bounds.minX -= pad; bounds.maxX += pad;
+    bounds.minZ -= pad; bounds.maxZ += pad;
+    return bounds;
+  }
+
+  function mappedStationRecords() {
+    const source = data && (data.stations || data.railway_stations || data.station_points);
+    if (!Array.isArray(source)) return [];
+    return source.map((item, index) => {
+      if (Array.isArray(item)) {
+        return { x: Number(item[0]), z: Number(item[1]), name: String(item[2] || "রেলওয়ে স্টেশন"), id: index };
+      }
+      return {
+        x: Number(item && item.x),
+        z: Number(item && (item.z !== undefined ? item.z : item.y)),
+        name: String(item && (item.name || item.label) || "রেলওয়ে স্টেশন"),
+        id: index
+      };
+    }).filter(item => Number.isFinite(item.x) && Number.isFinite(item.z));
+  }
+
+  function stationRailHeading(x, z) {
+    let best = Infinity, heading = 0;
+    for (const raw of data.t || []) {
+      const p = pts(raw);
+      for (let i = 1; i < p.length; i++) {
+        const a = p[i - 1], b = p[i], dx = b.x - a.x, dz = b.y - a.y;
+        const den = dx * dx + dz * dz || 1;
+        const f = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.y) * dz) / den));
+        const px = a.x + dx * f, pz = a.y + dz * f;
+        const distance = Math.hypot(x - px, z - pz);
+        if (distance < best) {
+          best = distance;
+          heading = Math.atan2(dx, dz);
+        }
+      }
+    }
+    return best <= 180 ? heading : null;
+  }
+
+  function renderMappedStations() {
+    const records = mappedStationRecords();
+    let rendered = 0;
+    for (const record of records) {
+      const heading = stationRailHeading(record.x, record.z);
+      if (heading === null) continue;
+      const group = new THREE.Group();
+      const material = color => new THREE.MeshLambertMaterial({ color });
+      const makeBox = (x, y, z, w, h, d, tint) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material(tint));
+        mesh.position.set(x, y, z);
+        group.add(mesh);
+        return mesh;
+      };
+      // Railway platform and canopy are oriented along the nearest mapped track.
+      makeBox(5.4, 0.35, 0, 6.8, 0.7, 50, 0xb8b8ad);
+      makeBox(5.4, 0.72, 0, 6.9, 0.16, 50.5, 0x777b7d);
+      makeBox(13.2, 2.4, 1, 12.5, 4.8, 15, 0xe2d9c7);
+      makeBox(13.2, 4.95, 1, 13.3, 0.55, 16, 0x8e382c);
+      for (const z of [-20, -10, 0, 10, 20]) {
+        makeBox(5.4, 3.1, z, 0.28, 5.3, 0.28, 0x6d5a42);
+      }
+      makeBox(5.4, 5.8, 0, 8.4, 0.32, 51, 0x9b3029);
+      makeBox(5.4, 6.05, -25, 3, 0.75, 0.2, 0xf2e8d5);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 5.4), material(0x0b5d46));
+      sign.position.set(13.2, 5.6, -7.0);
+      group.add(sign);
+      group.position.set(record.x, 0, record.z);
+      group.rotation.y = heading;
+      sc.add(group);
+      structures.push({ group, x: record.x, z: record.z });
+      rendered++;
+    }
+    return rendered;
+  }
+
   const baseLoad = load;
   load = async function(name) {
     for (const mesh of terrainChunks.values()) {
@@ -707,12 +804,20 @@ function installEngineUpgrades() {
     terrainChunks.clear();
     waterMeshes.length = 0;
     skyMesh = null;
+    activeMapBounds = null;
     await baseLoad(name);
     if (!ready || !sc || !me) return;
+    activeMapBounds = calculateActiveMapBounds();
+    const stationCount = renderMappedStations();
     terrainSeed = ((data.b.length * 8191) ^ (data.r.length * 131) ^ 0x51f15e) | 0;
     skyMesh = createSky();
     syncTerrainChunks(me.position.x, me.position.z);
     if (window.__banglaMapEngineStatus) window.__banglaMapEngineStatus("Perlin + Splat, Spline Roads, IK, Water Shader, Poisson Scatter, Wind, Volumetric Sky, Atmosphere, Chunk Streaming");
+    if (typeof showMapLoading === "function") {
+      showMapLoading(100, stationCount ? "স্টেশনসহ ম্যাপ প্রস্তুত" : "ম্যাপ প্রস্তুত");
+      setTimeout(() => hideMapLoading(), 520);
+    }
+    if (typeof updateMapMessage === "function") updateMapMessage(stationCount);
   };
 
   window.BanglaWorldStream = {
@@ -731,12 +836,20 @@ function installEngineUpgrades() {
       if (player && currentMap === "kushtia") syncKushtiaChunks(player.x, player.z);
       if (player) syncTerrainChunks(player.x, player.z);
     },
+    canMove: function(x, z) {
+      if (!activeMapBounds) return true;
+      const b = activeMapBounds;
+      const ok = x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+      if (!ok && typeof showMapLock === "function") showMapLock();
+      return ok;
+    },
     stats: function() {
       return {
         waterMeshes: waterMeshes.length,
         terrainChunks: terrainChunks.size,
         windMaterials: windMaterials.length,
-        ikLegs: ikLegs.length
+        ikLegs: ikLegs.length,
+        stationCount: mappedStationRecords().length
       };
     }
   };
