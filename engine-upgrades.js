@@ -649,7 +649,6 @@ function installEngineUpgrades() {
       batch.receiveShadow = true;
       for (let i = 0; i < matrices.length; i++) batch.setMatrixAt(i, matrices[i]);
       batch.instanceMatrix.needsUpdate = true;
-      batch.computeBoundingSphere();
       group.add(batch);
     }
     if (group.children.length) {
