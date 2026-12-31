@@ -218,10 +218,11 @@ function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];
  const big=d.n=='ঢাকা'||d.n=='চট্টগ্রাম';let houseIndex=0;
  for(let x=-95;x<=95;x+=17)for(let z of[-88,-70,-16,18,54,75,93]){if(Math.abs(x)<13||(x>20&&x<66&&z>40&&z<80))continue;const k=r(),px=x+r()*3,pz=z+r()*3;
   if(d.n=='ঢাকা'&&z==18&&Math.abs(x)<100){}
-  if(k<.55){const w=7+r()*4,h=big?8+r()*22:3+r()*(r()<.3?9:2),c=[0xe9d8b4,0xd98c6a,0x9fc7b5,0xf0e6e0,0xb8c4dd][r()*5|0],modelName=HOUSE_MODELS[Math.floor(houseIndex/3)%3],use3D=houseIndex%3===0&&addTownHouse(g,modelName,px,pz,w,8);houseIndex++;
-   if(!use3D){box(g,c,px,h/2,pz,w,h,8);
-    if(h<6){const t=m(KG,g,r()<.5?0x8fa3ad:0x9a4b35,px,h+1.5,pz,w*.78,3,6.4);t.rotation.y=Math.PI/4}else{box(g,0x777777,px,h+.3,pz,w+.5,.5,8.5);m(CG,g,0x222222,px+2,h+1.5,pz,1,2,1);for(let y=2.5;y<h-1;y+=3)box(g,0x34495e,px,y,pz+(z>0?-4.05:4.05),w*.8,1.3,.1)}
-    box(g,0x5a3a22,px,1,pz+(z>0?-4.1:4.1),1.4,2,.15)}
+  if(k<.55){const w=7+r()*4,modelName=HOUSE_MODELS[houseIndex%HOUSE_MODELS.length];houseIndex++;
+   // Residential buildings are always loaded from textured GLB house assets.
+   // There is deliberately no polygon/box fallback when a 3D prefab is missing.
+   const placed=addTownHouse(g,modelName,px,pz,w,8);
+   if(!placed)console.error('Required residential GLB house model unavailable:',modelName);
    g.boxes.push([px,pz,w/2+.6,4.6])}
   else if(k<.68){m(CG,g,0x8a7a50,px,.2,pz,7.5,.3,7);m(CG,g,0x3b8fc0,px,.3,pz,6.3,.3,5.8)}
   else for(let i=0;i<3;i++){const tx=px-5+i*5,tz=pz+r()*8-4,palm=r()<.35,h=palm?9:4;m(CG,g,0x6b4a2b,tx,h/2,tz,.4,h,.4);m(SG,g,0x2f6b35,tx,h+1,tz,palm?2.6:2.8,palm?1:2.8,palm?2.6:2.8)}}
