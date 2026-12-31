@@ -537,40 +537,125 @@ function installEngineUpgrades() {
     }
   }
 
-  function addKushtiaBuilding(raw, id) {
-    const p = pts(raw, 1);
-    if (p.length < 3 || buildingOnRoad(p)) {
-      if (p.length >= 3) roadBuildingsRemoved++;
-      return;
+  const HOUSE_PREFABS = ["modern_house", "apartment_building", "colorful_house"];
+  const HOUSE_SOURCE_MESHES = new Map();
+  const HOUSE_BATCH_TAG = "__banglaHouseBatch";
+  let houseChunksBuilt = new Set();
+
+  function findPrefabMesh(model) {
+    let found = null;
+    if (!model) return null;
+    model.traverse(node => { if (!found && node.isMesh && node.geometry && node.material) found = node; });
+    return found;
+  }
+
+  function getHouseInstanceMatrix(model, poly) {
+    const xs = poly.map(q => q.x), zs = poly.map(q => q.y);
+    const width = Math.max(...xs) - Math.min(...xs);
+    const depth = Math.max(...zs) - Math.min(...zs);
+    if (!(width > 0.2 && depth > 0.2)) return null;
+
+    const object = model.clone(true);
+    object.updateMatrixWorld(true);
+    let bounds = new THREE.Box3().setFromObject(object);
+    let size = bounds.getSize(new THREE.Vector3());
+    if (!(size.x > 0.0001 && size.y > 0.0001 && size.z > 0.0001)) return null;
+
+    const targetRatio = width / depth;
+    const normalRatio = size.x / size.z;
+    const rotatedRatio = size.z / size.x;
+    if (Math.abs(Math.log(rotatedRatio / targetRatio)) < Math.abs(Math.log(normalRatio / targetRatio))) {
+      object.rotation.y = Math.PI / 2;
     }
-    const xs = p.map(q => q.x), zs = p.map(q => q.y);
-    const w = Math.max(...xs) - Math.min(...xs), d = Math.max(...zs) - Math.min(...zs);
+    object.updateMatrixWorld(true);
+    bounds.setFromObject(object);
+    size = bounds.getSize(new THREE.Vector3());
+
+    // Preserve the GLB's proportions and texture; only scale it uniformly to the footprint.
+    const scale = Math.min(width * 0.94 / size.x, depth * 0.94 / size.z);
+    const center = bounds.getCenter(new THREE.Vector3());
+    object.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    object.scale.setScalar(scale);
+
     const cx = (Math.min(...xs) + Math.max(...xs)) * 0.5;
     const cz = (Math.min(...zs) + Math.max(...zs)) * 0.5;
-    const targetTile = tile(cx, cz);
-    const models = ["colorful_house", "modern_house", "apartment_building"];
-    if (w * d >= 35 && w * d <= 500 && w >= 4 && d >= 4 && id % 90 === 0) {
-      const model = TPL[models[Math.floor(id / 90) % models.length]];
-      if (model) {
-        const house = putHouse(model, p, w, d);
-        if (house) {
-          sc.add(house);
-          targetTile.objs.push(house);
-          indexBuilding(p);
-          return;
-        }
+    const root = new THREE.Group();
+    root.position.set(cx, 0, cz);
+    root.add(object);
+    root.updateMatrixWorld(true);
+
+    let matrix = null;
+    object.traverse(node => {
+      if (!matrix && node.isMesh) {
+        node.updateWorldMatrix(true, false);
+        matrix = node.matrixWorld.clone();
       }
+    });
+    return matrix;
+  }
+
+  function getHouseSourceMesh(name) {
+    if (HOUSE_SOURCE_MESHES.has(name)) return HOUSE_SOURCE_MESHES.get(name);
+    const source = findPrefabMesh(TPL[name]);
+    if (!source) return null;
+    HOUSE_SOURCE_MESHES.set(name, source);
+    return source;
+  }
+
+  function addKushtiaBuilding(raw, id, matricesByPrefab) {
+    const poly = pts(raw, 1);
+    if (poly.length < 3 || buildingOnRoad(poly)) {
+      if (poly.length >= 3) roadBuildingsRemoved++;
+      return false;
     }
-    const levels = 1 + (id * 7 % 3 === 0 ? 1 : 0);
-    const height = 3.2 * (Number(raw[0]) || levels);
-    const palette = ["#e9d8b4", "#d98c6a", "#9fc7b5", "#f0e6e0", "#b8c4dd", "#c9a27e"];
-    const color = palette[id % palette.length];
-    for (let j = 0; j < p.length; j++) {
-      const a = p[j], b = p[(j + 1) % p.length];
-      quad(targetTile, [a.x, 0, a.y], [b.x, 0, b.y], [b.x, height, b.y], [a.x, height, a.y], color);
+
+    // Every valid footprint receives a textured 3D GLB house instance; no box fallback.
+    const xs = poly.map(q => q.x), zs = poly.map(q => q.y);
+    const width = Math.max(...xs) - Math.min(...xs);
+    const depth = Math.max(...zs) - Math.min(...zs);
+    const area = Math.abs(THREE.ShapeUtils.area(poly));
+    if (!(width > 0.2 && depth > 0.2 && area > 0.02)) return false;
+
+    const index = id % HOUSE_PREFABS.length;
+    const prefab = HOUSE_PREFABS[index];
+    const model = TPL[prefab];
+    if (!model) {
+      console.error("Required 3D house prefab is unavailable:", prefab);
+      return false;
     }
-    THREE.ShapeUtils.triangulateShape(p, []).forEach(face => tri(targetTile, ...face.map(i => [p[i].x, height, p[i].y]), id % 3 ? "#8d8f93" : "#9a5540"));
-    indexBuilding(p);
+    const matrix = getHouseInstanceMatrix(model, poly);
+    if (!matrix) return false;
+    matricesByPrefab[index].push(matrix);
+    indexBuilding(poly);
+    return true;
+  }
+
+  function addHouseInstanceBatches(key, items) {
+    const matricesByPrefab = [[], [], []];
+    for (const item of items) addKushtiaBuilding(item.raw, item.id, matricesByPrefab);
+
+    const cell = tile(...key.split(",").map(Number).map((n, i) => (n + 0.5) * S));
+    const group = new THREE.Group();
+    group.userData[HOUSE_BATCH_TAG] = true;
+    for (let index = 0; index < HOUSE_PREFABS.length; index++) {
+      const matrices = matricesByPrefab[index];
+      if (!matrices.length) continue;
+      const source = getHouseSourceMesh(HOUSE_PREFABS[index]);
+      if (!source) continue;
+      const batch = new THREE.InstancedMesh(source.geometry, source.material, matrices.length);
+      batch.name = "realistic-house-glb-" + HOUSE_PREFABS[index];
+      batch.frustumCulled = false;
+      batch.castShadow = true;
+      batch.receiveShadow = true;
+      for (let i = 0; i < matrices.length; i++) batch.setMatrixAt(i, matrices[i]);
+      batch.instanceMatrix.needsUpdate = true;
+      batch.computeBoundingSphere();
+      group.add(batch);
+    }
+    if (group.children.length) {
+      sc.add(group);
+      cell.objs.push(group);
+    }
   }
 
   function buildKushtiaRoadCell(key) {
@@ -597,7 +682,7 @@ function installEngineUpgrades() {
     if (kushtiaBuildingChunksBuilt.has(key)) return;
     kushtiaBuildingChunksBuilt.add(key);
     const items = kushtiaBuildingCells.get(key) || [];
-    for (const item of items) addKushtiaBuilding(item.raw, item.id);
+    addHouseInstanceBatches(key, items);
   }
 
   function scatterKushtiaTrees(ix, iz) {
@@ -650,7 +735,7 @@ function installEngineUpgrades() {
   }
 
   function syncKushtiaChunks(px, pz) {
-    if (currentMap !== "kushtia" || !data) return;
+    if (!data) return;
     const cx = Math.floor(px / S), cz = Math.floor(pz / S);
     const active = new Set();
     for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
@@ -658,12 +743,13 @@ function installEngineUpgrades() {
       active.add(key);
       buildKushtiaRoadCell(key);
     }
+    // Roads are built first so footprint filtering and collision indexing see the correct street edges.
     for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
-      const ix = cx + dx, iz = cz + dz;
-      buildKushtiaBuildingCell(ix + "," + iz);
+      buildKushtiaBuildingCell((cx + dx) + "," + (cz + dz));
     }
     for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
-      ensureKushtiaChunk(cx + dx, cz + dz);
+      scatterKushtiaTrees(cx + dx, cz + dz);
+      kushtiaGeneratedChunks.add((cx + dx) + "," + (cz + dz));
     }
     for (const key of Array.from(kushtiaGeneratedChunks)) {
       if (active.has(key)) continue;
@@ -672,30 +758,42 @@ function installEngineUpgrades() {
     }
   }
 
-  function buildKushtiaMap() {
-    // Water is triangulated once; its shader remains animated while map chunks stream.
-    data.w.forEach(raw => flat(pts(raw), 0.05, "#3b8fc0"));
+  function buildRealMap() {
+    // Keep all mapped water, roads and railways. Buildings are streamed as textured GLB instances only.
+    data.w.forEach(raw => flat(pts(raw), 0.05, currentMap === "dhaka-west" || currentMap === "lalbagh" ? "#557985" : "#3b8fc0"));
     data.l.forEach(raw => line(pts(raw), 8, 0.04, "#3b8fc0"));
     buildKushtiaIndexes();
+
     let best = null, bestDistance = Infinity;
     for (const road of data.r) {
       if (road[0] < 3) continue;
       for (let i = 1; i < road.length - 2; i += 2) {
-        const q = road[i] * road[i] + road[i + 1] * road[i + 1];
-        if (q < bestDistance) bestDistance = q, best = [road[i], road[i + 1]];
+        const distance = road[i] * road[i] + road[i + 1] * road[i + 1];
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = [road[i], road[i + 1]];
+        }
       }
     }
     const sx = best ? best[0] : 0, sz = best ? best[1] : 0;
     const ix = Math.floor(sx / S), iz = Math.floor(sz / S);
-    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) buildKushtiaRoadCell((ix + dx) + "," + (iz + dz));
-    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) buildKushtiaBuildingCell((ix + dx) + "," + (iz + dz));
-    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) ensureKushtiaChunk(ix + dx, iz + dz);
+
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+      buildKushtiaRoadCell((ix + dx) + "," + (iz + dz));
+    }
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+      buildKushtiaBuildingCell((ix + dx) + "," + (iz + dz));
+    }
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+      scatterKushtiaTrees(ix + dx, iz + dz);
+    }
+
+    if (currentMap === "dhaka-west" || currentMap === "lalbagh") addDhakaStreetDetails();
     ghatCount = addRiverAccess();
   }
 
   build = function() {
-    if (currentMap === "kushtia") return buildKushtiaMap();
-    return baseBuild();
+    return buildRealMap();
   };
 
 
@@ -805,6 +903,8 @@ function installEngineUpgrades() {
     waterMeshes.length = 0;
     skyMesh = null;
     activeMapBounds = null;
+    houseChunksBuilt = new Set();
+    HOUSE_SOURCE_MESHES.clear();
     await baseLoad(name);
     if (!ready || !sc || !me) return;
     activeMapBounds = calculateActiveMapBounds();
@@ -833,7 +933,7 @@ function installEngineUpgrades() {
         skyMesh.position.copy(cam.position);
         skyMesh.material.uniforms.uTime.value = time;
       }
-      if (player && currentMap === "kushtia") syncKushtiaChunks(player.x, player.z);
+      if (player) syncKushtiaChunks(player.x, player.z);
       if (player) syncTerrainChunks(player.x, player.z);
     },
     canMove: function(x, z) {
