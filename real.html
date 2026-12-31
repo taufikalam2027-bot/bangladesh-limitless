@@ -494,16 +494,16 @@ function build(){
 function inPoly(p,x,z){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.y>z)!=(b.y>z)&&x<(b.x-a.x)*(z-a.y)/(b.y-a.y)+a.x)c=!c}return c}
 function blocked(x,z){for(const dx of[-60,0,60])for(const dz of[-60,0,60]){const t=tiles[key(x+dx,z+dz)];if(t&&t.b.some(p=>inPoly(p,x,z)))return true}return false}
 function box(g,hex,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:hex}));m.position.set(x,y,z);g.add(m)}
-async function load(name){if(!AVAILABLE_MAPS.has(name)){$('msg').textContent='🔒 এই জেলার ম্যাপ ফাইল এখনো যোগ করা হয়নি';return}ready=false;const id=++job;treeCount=0;showMapLoading(5,MAP_LABELS[name]+' ম্যাপ লোড হচ্ছে…');$('msg').textContent='ম্যাপ লোড হচ্ছে…';
- let d;try{const r=await fetch(MAPS+name+'.json');if(!r.ok)throw 0;showMapLoading(18,'Map file পাওয়া গেছে • decompress ও parse হচ্ছে');d=await r.json()}catch(e){$('msg').textContent='ম্যাপ ফাইল পাওয়া যায়নি: maps/'+name+'.json';showMapLoading(100,'ম্যাপ ফাইল লোড হয়নি');return}
+async function load(name){if(!AVAILABLE_MAPS.has(name)){$('msg').textContent='🔒 এই জেলার ম্যাপ ফাইল এখনো যোগ করা হয়নি';return}ready=false;const id=++job;treeCount=0;showMapLoading(35,MAP_LABELS[name]+' ম্যাপ লোড হচ্ছে…');$('msg').textContent='ম্যাপ লোড হচ্ছে…';
+ let d;try{const r=await fetch(MAPS+name+'.json');if(!r.ok)throw 0;showMapLoading(47,'Map file পাওয়া গেছে • decompress ও parse হচ্ছে');d=await r.json()}catch(e){$('msg').textContent='ম্যাপ ফাইল পাওয়া যায়নি: maps/'+name+'.json';showMapLoading(100,'ম্যাপ ফাইল লোড হয়নি');return}
  if(id!=job)return;
  if(name==='meherpur')d.t=[];
- showMapLoading(32,'রাস্তা, নদী ও ভবনের data প্রস্তুত হচ্ছে…');
+ showMapLoading(56,'রাস্তা, নদী ও ভবনের data প্রস্তুত হচ্ছে…');
  data=d;currentMap=name;prepareWater(data.w);tiles={};structures=[];bridgeRoutes=[];boats=[];dockZones=[];bridgeCount=0;cityProps=0;roadBuildingsRemoved=0;ghatCount=0;T=0;sc=new THREE.Scene();sc.background=new THREE.Color(name==='dhaka-west'||name==='lalbagh'?'#a8c7d8':'#9fd0e8');sc.fog=new THREE.Fog(sc.background,150,480);
  sc.add(new THREE.HemisphereLight(0xffffff,0x55663a,.95));const s=new THREE.DirectionalLight(0xfff0cc,.45);s.position.set(1,2,1);sc.add(s);
- const groundSize=name==='kushtia'?180000:65000;const g=new THREE.Mesh(new THREE.PlaneGeometry(groundSize,groundSize),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));g.rotation.x=-Math.PI/2;sc.add(g);build();showMapLoading(73,'রাস্তা, ঘরবাড়ি ও নদীর দৃশ্য তৈরি হচ্ছে…');
+ const groundSize=name==='kushtia'?180000:65000;const g=new THREE.Mesh(new THREE.PlaneGeometry(groundSize,groundSize),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));g.rotation.x=-Math.PI/2;sc.add(g);build();showMapLoading(80,'রাস্তা, ঘরবাড়ি ও নদীর দৃশ্য তৈরি হচ্ছে…');
  let best,bd=1e18;data.r.forEach(a=>{if(a[0]<3)return;for(let i=1;i<a.length-2;i+=2){const q=a[i]**2+a[i+1]**2;if(q<bd){bd=q;best=[a[i],a[i+1],Math.atan2(a[i+2]-a[i],a[i+3]-a[i+1])]}}});
-  me=hero;sc.add(me);me.visible=true;[me.position.x,me.position.z,yaw]=best;me.position.y=0;driving=null;actors(best[0],best[1]);const boatCount=addMapBoats();spd=0;ready=true;showMapLoading(94,'ট্রেন, নৌকা ও চলাচলের ব্যবস্থা প্রস্তুত হচ্ছে…');
+  me=hero;sc.add(me);me.visible=true;[me.position.x,me.position.z,yaw]=best;me.position.y=0;driving=null;actors(best[0],best[1]);const boatCount=addMapBoats();spd=0;ready=true;showMapLoading(96,'ট্রেন, নৌকা ও চলাচলের ব্যবস্থা প্রস্তুত হচ্ছে…');
  const roadLines=(data.r.length||0)+(data.l.length||0),stationCount=Array.isArray(data.stations)?data.stations.length:0,railText=data.t.length?('রেললাইন আছে • station points '+stationCount):'রেললাইন নেই';
  $('msg').textContent=MAP_LABELS[name]+' • রাস্তা/লাইন '+roadLines+' • ভবন '+data.b.length.toLocaleString('bn-BD')+' • road overlap বাদ '+roadBuildingsRemoved+' • ব্রিজ '+bridgeCount+' • ঘাট '+ghatCount+' • নৌকা '+boatCount+' • গাছ '+treeCount.toLocaleString('bn-BD')+' • '+railText}
 const K={},km={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'};
