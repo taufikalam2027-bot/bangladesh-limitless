@@ -1,0 +1,499 @@
+/* Bangla Limitless world rendering upgrades.
+   Perlin terrain + vertex splat blending, Catmull-Rom roads, two-bone leg IK,
+   Poisson-disk vegetation, animated water, instanced wind, procedural cloud /
+   atmospheric sky, and GPU-side map/terrain chunk streaming. */
+function installEngineUpgrades() {
+  if (window.__banglaWorldUpgradesInstalled) return;
+  window.__banglaWorldUpgradesInstalled = true;
+
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    if (url === "maps/kushtia.json" || url.endsWith("/maps/kushtia.json")) {
+      const response = await nativeFetch("maps/kushtia.json.gz", init);
+      if (!response.ok) return response;
+      const compressed = await response.arrayBuffer();
+      const bytes = new Uint8Array(compressed);
+      let jsonText;
+      if (bytes.length > 2 && bytes[0] === 31 && bytes[1] === 139) {
+        if (!("DecompressionStream" in window)) {
+          throw new Error("এই browser-এ gzip map decompression support নেই");
+        }
+        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+        jsonText = await new Response(stream).text();
+      } else {
+        jsonText = new TextDecoder().decode(bytes);
+      }
+      return new Response(jsonText, {
+        status: response.status,
+        headers: { "Content-Type": "application/json; charset=utf-8" }
+      });
+    }
+    return nativeFetch(input, init);
+  };
+
+  const waterMeshes = [];
+  const terrainChunks = new Map();
+  const windMaterials = [];
+  const ikLegs = [];
+  let skyMesh = null;
+  let terrainSeed = 173;
+
+  const waterMaterial = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader:
+      "varying vec2 vUv;\n" +
+      "void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+    fragmentShader:
+      "uniform float uTime;\n" +
+      "varying vec2 vUv;\n" +
+      "void main(){\n" +
+      " float a=sin(vUv.x*31.0+uTime*0.72)*0.5+0.5;\n" +
+      " float b=cos(vUv.y*24.0-uTime*0.53+sin(vUv.x*8.0))*0.5+0.5;\n" +
+      " float ripple=pow(max(0.0,a*b),5.0);\n" +
+      " float shimmer=smoothstep(0.78,0.98,a*0.55+b*0.45);\n" +
+      " vec3 deep=vec3(0.025,0.22,0.31);\n" +
+      " vec3 shallow=vec3(0.055,0.39,0.48);\n" +
+      " vec3 c=mix(deep,shallow,0.35+0.25*b);\n" +
+      " c=mix(c,vec3(0.48,0.72,0.73),ripple*0.42+shimmer*0.08);\n" +
+      " gl_FragColor=vec4(c,0.97);\n" +
+      "}"
+  });
+
+  const terrainMaterial = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide
+  });
+
+  function addWaterSurface(poly) {
+    if (!poly || poly.length < 3) return;
+    const contour = poly.map(p => new THREE.Vector2(p.x, p.y));
+    const faces = THREE.ShapeUtils.triangulateShape(contour, []);
+    if (!faces.length) return;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    for (const p of contour) {
+      positions.push(p.x, 0.055, p.y);
+      uvs.push(p.x * 0.025, p.y * 0.025);
+    }
+    for (const face of faces) indices.push(face[0], face[1], face[2]);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, waterMaterial);
+    mesh.renderOrder = 1;
+    mesh.frustumCulled = false;
+    sc.add(mesh);
+    waterMeshes.push(mesh);
+  }
+
+  const baseFlat = flat;
+  flat = function(poly, y, hex) {
+    const waterColor = currentMap === "dhaka-west" || currentMap === "lalbagh" ? "#557985" : "#3b8fc0";
+    if (Math.abs(y - 0.05) < 0.0001 && hex === waterColor) {
+      addWaterSurface(poly);
+      return;
+    }
+    return baseFlat(poly, y, hex);
+  };
+
+  const baseLine = line;
+  line = function(points, width, y, color, waterAware) {
+    if (waterAware && points && points.length > 2) {
+      const source = points.map(p => new THREE.Vector3(p.x, y, p.y));
+      const curve = new THREE.CatmullRomCurve3(source, false, "centripetal", 0.45);
+      const divisions = Math.max(12, (points.length - 1) * 8);
+      const smooth = curve.getPoints(divisions).map(p => new THREE.Vector2(p.x, p.z));
+      return baseLine(smooth, width, y, color, waterAware);
+    }
+    return baseLine(points, width, y, color, waterAware);
+  };
+
+  function boundsForMap() {
+    const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    const add = (raw, start) => {
+      for (let i = start; i < raw.length - 1; i += 2) {
+        const x = Number(raw[i]), z = Number(raw[i + 1]);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+        b.minX = Math.min(b.minX, x); b.maxX = Math.max(b.maxX, x);
+        b.minZ = Math.min(b.minZ, z); b.maxZ = Math.max(b.maxZ, z);
+      }
+    };
+    (data.r || []).forEach(a => add(a, 1));
+    (data.b || []).forEach(a => add(a, 1));
+    (data.w || []).forEach(a => add(a, 0));
+    (data.l || []).forEach(a => add(a, 0));
+    (data.t || []).forEach(a => add(a, 0));
+    if (!Number.isFinite(b.minX)) return { minX: -500, maxX: 500, minZ: -500, maxZ: 500 };
+    const pad = 90;
+    b.minX -= pad; b.maxX += pad; b.minZ -= pad; b.maxZ += pad;
+    return b;
+  }
+
+  function poissonTrees() {
+    const bounds = boundsForMap();
+    const width = Math.max(1, bounds.maxX - bounds.minX);
+    const depth = Math.max(1, bounds.maxZ - bounds.minZ);
+    const target = Math.min(1650, Math.max(260, Math.round(Math.sqrt((data.b || []).length) * 11)));
+    const minDistance = currentMap === "dhaka-west" || currentMap === "lalbagh" ? 31 : 25;
+    const cell = minDistance / Math.SQRT2;
+    const grid = new Map();
+    const placed = [];
+    let seed = ((data.b.length * 1664525) ^ (data.r.length * 1013904223) ^ 0x2f6e2b1) >>> 0;
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const cellKey = (x, z) => Math.floor(x / cell) + "," + Math.floor(z / cell);
+    const clearOfTrees = (x, z) => {
+      const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+        const list = grid.get((gx + dx) + "," + (gz + dz));
+        if (list) for (const p of list) if (Math.hypot(x - p.x, z - p.z) < minDistance) return false;
+      }
+      return true;
+    };
+    const isBlockedSite = (x, z) => {
+      for (const w of waterRegions) {
+        if (x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1 && inPoly(w.p, x, z)) return true;
+      }
+      return blocked(x, z);
+    };
+    let attempts = 0;
+    const maxAttempts = Math.min(90000, target * 48);
+    while (placed.length < target && attempts++ < maxAttempts) {
+      const x = bounds.minX + rand() * width;
+      const z = bounds.minZ + rand() * depth;
+      if (isBlockedSite(x, z) || !clearOfTrees(x, z)) continue;
+      const item = { x, z, h: 5.2 + rand() * 4.1, r: 2.0 + rand() * 1.55 };
+      tile(x, z).trees.push(item);
+      placed.push(item);
+      const k = cellKey(x, z);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(item);
+    }
+    return placed.length;
+  }
+  addMapTrees = poissonTrees;
+
+  function addWindToMaterial(material) {
+    if (!material || material.userData.__banglaWind) return;
+    material.userData.__banglaWind = true;
+    material.onBeforeCompile = function(shader) {
+      shader.uniforms.uWindTime = { value: 0 };
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <common>",
+        "#include <common>\nuniform float uWindTime;"
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n#ifdef USE_INSTANCING\n" +
+        "float windPhase=uWindTime*0.75+instanceMatrix[3].x*0.017+instanceMatrix[3].z*0.019;\n" +
+        "float windLift=max(position.y,0.0);\n" +
+        "transformed.x+=sin(windPhase+position.y*1.7)*windLift*0.32;\n" +
+        "transformed.z+=cos(windPhase*0.83+position.y*1.3)*windLift*0.16;\n" +
+        "#endif"
+      );
+      material.userData.__windShader = shader;
+    };
+    const oldKey = material.customProgramCacheKey.bind(material);
+    material.customProgramCacheKey = () => oldKey() + "|bangla-instanced-wind-v1";
+    windMaterials.push(material);
+    material.needsUpdate = true;
+  }
+
+  const baseAddTreeInstances = addTreeInstances;
+  addTreeInstances = function(t) {
+    baseAddTreeInstances(t);
+    if (t.treeGroup) t.treeGroup.traverse(o => {
+      if (o.isMesh && o.material) addWindToMaterial(o.material);
+    });
+  };
+
+  const baseSetupHero = setupHero;
+  setupHero = function(model) {
+    baseSetupHero(model);
+    ikLegs.length = 0;
+    hero.updateMatrixWorld(true);
+    model.updateMatrixWorld(true);
+    const find = name => model.getObjectByName("mixamorig" + name);
+    for (const side of ["Left", "Right"]) {
+      const upper = find(side + "UpLeg");
+      const lower = find(side + "Leg");
+      const foot = find(side + "Foot") || find(side + "ToeBase") || find(side + "Toe_End");
+      if (!upper || !lower || !upper.parent || !lower.parent) continue;
+      const hipPos = upper.getWorldPosition(new THREE.Vector3());
+      const kneePos = lower.getWorldPosition(new THREE.Vector3());
+      const footPos = foot ? foot.getWorldPosition(new THREE.Vector3()) : kneePos.clone().add(new THREE.Vector3(0, -0.42, 0));
+      const upperLength = Math.max(0.12, hipPos.distanceTo(kneePos));
+      const lowerLength = Math.max(0.12, kneePos.distanceTo(footPos));
+      const upperParentQ = upper.parent.getWorldQuaternion(new THREE.Quaternion());
+      const lowerParentQ = lower.parent.getWorldQuaternion(new THREE.Quaternion());
+      ikLegs.push({
+        upper, lower, upperLength, lowerLength,
+        upperInv: upperParentQ.clone().invert(),
+        lowerInv: lowerParentQ.clone().invert(),
+        upperParentQ, lowerParentQ,
+        upperRest: upper.quaternion.clone(),
+        lowerRest: lower.quaternion.clone(),
+        phase: side === "Right" ? Math.PI : 0
+      });
+    }
+  };
+
+  const baseWalkHero = walkHero;
+  walkHero = function(phase, moving) {
+    baseWalkHero(phase, moving);
+    if (ikLegs.length < 2) return;
+    for (const leg of ikLegs) {
+      if (!moving) {
+        leg.upper.quaternion.copy(leg.upperRest);
+        leg.lower.quaternion.copy(leg.lowerRest);
+        continue;
+      }
+      const swing = Math.sin(phase + leg.phase);
+      const lift = Math.max(0, Math.cos(phase + leg.phase)) * 0.19;
+      const stride = swing * 0.22;
+      const l1 = leg.upperLength, l2 = leg.lowerLength;
+      const targetY = -(l1 + l2) + lift;
+      const distance = Math.max(Math.abs(l1 - l2) + 0.001, Math.min(l1 + l2 - 0.001, Math.hypot(stride, targetY)));
+      const hipCos = Math.max(-1, Math.min(1, (l1 * l1 + distance * distance - l2 * l2) / (2 * l1 * distance)));
+      const kneeCos = Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - distance * distance) / (2 * l1 * l2)));
+      const hipAngle = Math.atan2(stride, -targetY) - Math.acos(hipCos);
+      const kneeAngle = Math.PI - Math.acos(kneeCos);
+      const qHip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), hipAngle);
+      const qKnee = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), kneeAngle);
+      leg.upper.quaternion.copy(leg.upperInv).multiply(qHip).multiply(leg.upperParentQ).multiply(leg.upperRest);
+      leg.lower.quaternion.copy(leg.lowerInv).multiply(qKnee).multiply(leg.lowerParentQ).multiply(leg.lowerRest);
+    }
+  };
+
+  function hashGrid(ix, iz) {
+    let n = (Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + terrainSeed) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  function perlin2(x, z) {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    const fx = x - ix, fz = z - iz;
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+    const v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
+    const grad = (gx, gz, dx, dz) => {
+      const angle = hashGrid(gx, gz) * Math.PI * 2;
+      return Math.cos(angle) * dx + Math.sin(angle) * dz;
+    };
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const n00 = grad(ix, iz, fx, fz);
+    const n10 = grad(ix + 1, iz, fx - 1, fz);
+    const n01 = grad(ix, iz + 1, fx, fz - 1);
+    const n11 = grad(ix + 1, iz + 1, fx - 1, fz - 1);
+    return lerp(lerp(n00, n10, u), lerp(n01, n11, u), v) * 1.55;
+  }
+  function terrainFbm(x, z) {
+    let value = 0, amplitude = 0.55, frequency = 1, total = 0;
+    for (let octave = 0; octave < 4; octave++) {
+      value += perlin2(x * frequency, z * frequency) * amplitude;
+      total += amplitude;
+      frequency *= 2.03;
+      amplitude *= 0.5;
+    }
+    return value / total;
+  }
+  function smoothstep(a, b, x) {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  function blockedTerrain(x, z) {
+    const ix = Math.floor(x / S), iz = Math.floor(z / S);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const t = tiles[(ix + dx) + "," + (iz + dz)];
+      if (!t) continue;
+      for (const seg of t.lines) {
+        if (pointSegmentDistance(x, z, seg[0], seg[1], seg[2], seg[3]) < seg[4] * 0.5 + 10) return true;
+      }
+      for (const poly of t.b) {
+        if (inPoly(poly, x, z) || polygonEdgeDistance(poly, x, z) < 7) return true;
+      }
+    }
+    for (const w of waterRegions) {
+      if (x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1 && inPoly(w.p, x, z)) return true;
+    }
+    return false;
+  }
+
+  function createTerrainChunk(cx, cz) {
+    const size = 256, segments = 16, step = size / segments;
+    const positions = [], colors = [], indices = [];
+    const grass = new THREE.Color(0x719d50);
+    const forest = new THREE.Color(0x477e43);
+    const soil = new THREE.Color(0x927b58);
+    const sand = new THREE.Color(0xc1aa78);
+    const swamp = new THREE.Color(0x527f78);
+    for (let z = 0; z <= segments; z++) {
+      for (let x = 0; x <= segments; x++) {
+        const wx = cx + x * step, wz = cz + z * step;
+        const broad = terrainFbm(wx * 0.006, wz * 0.006);
+        const fine = terrainFbm(wx * 0.018 + 31.4, wz * 0.018 - 12.7);
+        const moisture = terrainFbm(wx * 0.011 - 66.2, wz * 0.011 + 20.8);
+        const masked = blockedTerrain(wx, wz);
+        const height = masked ? -0.17 : -0.13 + Math.max(0, broad + 0.25) * 1.18 + Math.max(0, fine) * 0.18;
+        positions.push(wx, height, wz);
+        const soilWeight = smoothstep(0.08, 0.54, fine + broad * 0.22);
+        const sandWeight = smoothstep(0.42, 0.78, broad + fine * 0.2) * (1 - soilWeight * 0.4);
+        const forestWeight = smoothstep(0.12, 0.52, moisture) * 0.34;
+        const swampWeight = smoothstep(0.35, 0.72, moisture) * (1 - smoothstep(0.1, 0.5, broad)) * 0.26;
+        const color = grass.clone()
+          .lerp(soil, soilWeight * 0.48)
+          .lerp(sand, sandWeight * 0.34)
+          .lerp(forest, forestWeight)
+          .lerp(swamp, swampWeight);
+        colors.push(color.r, color.g, color.b);
+        if (x < segments && z < segments) {
+          const a = z * (segments + 1) + x;
+          const b = a + 1;
+          const c = a + segments + 1;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, terrainMaterial);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    sc.add(mesh);
+    return mesh;
+  }
+
+  function syncTerrainChunks(px, pz) {
+    const size = 256;
+    const centerX = Math.floor(px / size) * size;
+    const centerZ = Math.floor(pz / size) * size;
+    const wanted = new Set();
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+      const x = centerX + dx * size, z = centerZ + dz * size, key = x + "," + z;
+      wanted.add(key);
+      if (!terrainChunks.has(key)) terrainChunks.set(key, createTerrainChunk(x, z));
+    }
+    for (const [key, mesh] of terrainChunks) {
+      if (wanted.has(key)) continue;
+      sc.remove(mesh);
+      mesh.geometry.dispose();
+      terrainChunks.delete(key);
+    }
+  }
+
+  function streamMapTiles(player) {
+    const radius = 690;
+    for (const key in tiles) {
+      const t = tiles[key];
+      const near = Math.hypot(t.x - player.x, t.z - player.z) < radius;
+      if (near) {
+        if (!t.m && t.v.length) {
+          const geometry = new THREE.BufferGeometry();
+          geometry.setAttribute("position", new THREE.Float32BufferAttribute(t.v, 3));
+          geometry.setAttribute("color", new THREE.Float32BufferAttribute(t.c, 3));
+          geometry.computeVertexNormals();
+          t.m = new THREE.Mesh(geometry, mat);
+          sc.add(t.m);
+        } else if (t.m && !t.m.parent) {
+          sc.add(t.m);
+        }
+        if (t.m) t.m.visible = true;
+        if (t.treeGroup && !t.treeGroup.parent) sc.add(t.treeGroup);
+        t.objs.forEach(o => { if (!o.parent) sc.add(o); });
+      } else {
+        if (t.m && t.m.parent) {
+          sc.remove(t.m);
+          t.m.geometry.dispose();
+          t.m = null;
+        }
+        if (t.treeGroup && t.treeGroup.parent) sc.remove(t.treeGroup);
+        t.objs.forEach(o => { if (o.parent === sc) sc.remove(o); });
+      }
+    }
+  }
+
+  function createSky() {
+    const skyMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(-0.42, 0.62, -0.66).normalize() }
+      },
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader:
+        "varying vec3 vDir;\n" +
+        "void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:
+        "uniform float uTime;uniform vec3 uSunDir;varying vec3 vDir;\n" +
+        "float hash21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n" +
+        "float noise21(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash21(i),hash21(i+vec2(1.0,0.0)),f.x),mix(hash21(i+vec2(0.0,1.0)),hash21(i+vec2(1.0,1.0)),f.x),f.y);}\n" +
+        "float fbm21(vec2 p){float v=0.0,a=0.53;for(int i=0;i<5;i++){v+=noise21(p)*a;p=p*2.03+vec2(7.1,3.7);a*=0.5;}return v;}\n" +
+        "void main(){vec3 d=normalize(vDir);float up=max(d.y,0.0);\n" +
+        " vec3 horizon=vec3(0.66,0.79,0.85);vec3 zenith=vec3(0.12,0.39,0.66);\n" +
+        " vec3 sky=mix(horizon,zenith,smoothstep(-0.08,0.82,d.y));\n" +
+        " float mu=max(dot(d,normalize(uSunDir)),0.0);float rayleigh=(0.55+0.45*mu*mu)*0.12;float mie=pow(mu,22.0)*0.72;\n" +
+        " sky+=vec3(0.42,0.55,0.72)*rayleigh+vec3(1.0,0.76,0.49)*mie;\n" +
+        " float cloudAlpha=0.0;float trans=1.0;\n" +
+        " if(up>0.015){for(int i=0;i<10;i++){float fi=float(i);float layer=0.65+fi*0.075;vec2 q=d.xz/max(d.y,0.075)*layer+vec2(uTime*0.0025+fi*1.7,fi*3.9);float density=smoothstep(0.59,0.77,fbm21(q*1.28))*smoothstep(0.015,0.18,up)*(1.0-smoothstep(0.7,0.96,up));cloudAlpha+=density*trans*0.115;trans*=1.0-density*0.13;}}\n" +
+        " sky=mix(sky,vec3(0.91,0.94,0.96),clamp(cloudAlpha,0.0,0.82));\n" +
+        " gl_FragColor=vec4(sky,1.0);}"
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(12000, 32, 20), skyMaterial);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -100;
+    sc.add(mesh);
+    sc.background = null;
+    return mesh;
+  }
+
+  const baseLoad = load;
+  load = async function(name) {
+    for (const mesh of terrainChunks.values()) {
+      if (mesh.parent) mesh.parent.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    terrainChunks.clear();
+    waterMeshes.length = 0;
+    skyMesh = null;
+    await baseLoad(name);
+    if (!ready || !sc || !me) return;
+    terrainSeed = ((data.b.length * 8191) ^ (data.r.length * 131) ^ 0x51f15e) | 0;
+    skyMesh = createSky();
+    syncTerrainChunks(me.position.x, me.position.z);
+    if (window.__banglaMapEngineStatus) window.__banglaMapEngineStatus("Perlin + Splat, Spline Roads, IK, Water Shader, Poisson Scatter, Wind, Volumetric Sky, Atmosphere, Chunk Streaming");
+  };
+
+  window.BanglaWorldStream = {
+    mapTiles: streamMapTiles,
+    update: function(dt, player) {
+      const time = typeof T === "number" ? T : 0;
+      waterMaterial.uniforms.uTime.value = time;
+      windMaterials.forEach(material => {
+        const shader = material.userData.__windShader;
+        if (shader && shader.uniforms.uWindTime) shader.uniforms.uWindTime.value = time;
+      });
+      if (skyMesh) {
+        skyMesh.position.copy(cam.position);
+        skyMesh.material.uniforms.uTime.value = time;
+      }
+      if (player) syncTerrainChunks(player.x, player.z);
+    },
+    stats: function() {
+      return {
+        waterMeshes: waterMeshes.length,
+        terrainChunks: terrainChunks.size,
+        windMaterials: windMaterials.length,
+        ikLegs: ikLegs.length
+      };
+    }
+  };
+}
