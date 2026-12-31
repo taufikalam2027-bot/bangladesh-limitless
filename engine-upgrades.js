@@ -394,6 +394,11 @@ function installEngineUpgrades() {
     const radius = 690;
     for (const key in tiles) {
       const t = tiles[key];
+      if (!Number.isFinite(t.x) || !Number.isFinite(t.z)) {
+        const cell = key.split(",").map(Number);
+        t.x = (cell[0] + 0.5) * S;
+        t.z = (cell[1] + 0.5) * S;
+      }
       const near = Math.hypot(t.x - player.x, t.z - player.z) < radius;
       if (near) {
         if (!t.m && t.v.length) {
