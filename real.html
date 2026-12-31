@@ -3,7 +3,45 @@
 .p{position:fixed;background:#0b5d46;color:#fff;border:2px solid #fff;border-radius:6px;padding:6px}
 #map-panel{max-width:58vw;box-sizing:border-box;font-size:12px;line-height:1.35}#sel{display:block;width:min(310px,54vw);max-width:100%;font-size:13px;margin-bottom:5px;background:#fff;color:#163b2d;border:1px solid #cbd5ce;border-radius:4px;padding:5px}#msg{margin-top:3px;font-size:11px;white-space:normal}
 button{font-size:18px;width:56px;height:50px;background:#c8102e;color:#fff;border:2px solid #fff;border-radius:8px}
-#pad,#act{position:fixed;bottom:24px;display:flex;gap:5px}#pad{left:8px}#act{right:8px}a{color:#fff}</style></head><body>
+#pad,#act{position:fixed;bottom:24px;display:flex;gap:5px}#pad{left:8px}#act{right:8px}a{color:#fff}
+#map-loading-screen{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(circle at 50% 24%,#17624c 0%,#0b382f 54%,#061f25 100%);color:#fff;transition:opacity .42s ease,visibility .42s ease}
+#map-loading-screen.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.map-load-card{width:min(420px,100%);padding:22px 20px 20px;border:1px solid #e3c76b80;border-radius:24px;background:linear-gradient(145deg,#0d5545eF,#082f31f2);box-shadow:0 22px 75px #0008;text-align:center}
+.map-load-art{width:100%;height:132px;display:block;margin:0 auto 10px}
+.map-load-title{font-size:clamp(22px,6vw,30px);font-weight:800;letter-spacing:.5px}
+.map-load-sub{margin-top:5px;color:#d3e9d8;font-size:14px}
+.map-load-track{height:12px;margin-top:24px;border-radius:20px;overflow:hidden;background:#ffffff24;border:1px solid #f1e4ab70}
+#map-load-bar{height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#d1a32c,#fff1a6,#d1a32c);transition:width .28s ease}
+.map-load-meta{display:flex;justify-content:space-between;gap:10px;margin-top:10px;color:#e1efe5;font-size:13px}
+#map-load-percent{font-weight:800;color:#fff}
+#map-lock-toast{position:fixed;z-index:9000;left:50%;bottom:94px;transform:translate(-50%,12px);opacity:0;pointer-events:none;padding:10px 15px;max-width:82vw;border:1px solid #f0d889;border-radius:12px;background:#173b32ed;color:#fff;text-align:center;box-shadow:0 8px 28px #0005;transition:opacity .2s,transform .2s}
+#map-lock-toast.show{opacity:1;transform:translate(-50%,0)}
+</style></head><body>
+<div id="map-loading-screen" role="status" aria-live="polite"><div class="map-load-card">
+<svg class="map-load-art" viewBox="0 0 420 132" aria-label="বাংলাদেশের নদী, নৌকা ও রিকশা শিল্প">
+<defs><pattern id="kantha" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M8 1 15 8 8 15 1 8Z" fill="none" stroke="#e7c65b" stroke-width="1.1" opacity=".6"/></pattern></defs>
+<path d="M8 102 C56 80 87 119 136 98 S222 84 267 103 S350 122 412 91" fill="none" stroke="#57b6b0" stroke-width="5" stroke-linecap="round"/>
+<path d="M8 113 C66 91 101 129 152 110 S232 98 282 117 S364 134 412 105" fill="none" stroke="#a9d9cf" stroke-width="2" stroke-dasharray="5 7"/>
+<path d="M38 24 Q66 12 91 24 L83 34 Q64 29 45 37Z" fill="#006a4e" stroke="#f3d67c" stroke-width="2"/>
+<path d="M62 34 V15 M48 15 H78" stroke="#f2d576" stroke-width="2.5"/>
+<path d="M35 39 Q65 54 95 39 L86 57 Q64 68 43 57Z" fill="#f1e4c0" stroke="#c99d39" stroke-width="2"/>
+<circle cx="65" cy="43" r="8" fill="#e43a45"/>
+<path d="M152 64 Q202 40 251 64 L241 91 Q205 104 162 90Z" fill="#88532e" stroke="#edca70" stroke-width="2"/>
+<path d="M165 63 Q202 31 239 63" fill="#d9a94e" stroke="#f1e6c9" stroke-width="3"/>
+<path d="M199 41 V14 M181 17 L199 14 216 17" fill="none" stroke="#f7e6b8" stroke-width="2"/>
+<path d="M184 78h30m-15-18v35" stroke="#f4d58a" stroke-width="2"/>
+<path d="M290 24h85v54h-85z" fill="#e8dbc1" stroke="#d2ab4f" stroke-width="3"/>
+<path d="M282 25 333 5 383 25Z" fill="#c83a35" stroke="#f2d67a" stroke-width="2"/>
+<path d="M300 42h13v18h-13zm28 0h13v18h-13zm28 0h13v18h-13z" fill="#176a4d"/>
+<path d="M290 24h85v54h-85z" fill="url(#kantha)"/>
+<path d="M302 78v-9h15v9m19 0v-9h15v9" fill="none" stroke="#8a5736" stroke-width="2"/>
+<path d="M10 8h400v116H10z" fill="none" stroke="#d9b95d" stroke-width="1" stroke-dasharray="3 7" opacity=".65"/>
+</svg>
+<div class="map-load-title">BANGLADESH LIMITLESS</div>
+<div id="map-load-sub" class="map-load-sub">বাংলার নদী, পথ ও জনপদ তৈরি হচ্ছে…</div>
+<div class="map-load-track"><div id="map-load-bar"></div></div>
+<div class="map-load-meta"><span id="map-load-status">ম্যাপ প্রস্তুত হচ্ছে…</span><span id="map-load-percent">0%</span></div>
+</div></div><div id="map-lock-toast">🔒 এই এলাকার map এখনো খোলা হয়নি</div>
 <div class="p" id="map-panel" style="left:8px;top:8px"><select id="sel" aria-label="ম্যাপ নির্বাচন"><optgroup label="খোলা ম্যাপ — ফাইল পাওয়া গেছে"><option value="meherpur">মেহেরপুর</option><option value="chuadanga">চুয়াডাঙ্গা</option><option value="dhaka-west">ঢাকা: পশ্চিম (আংশিক)</option><option value="lalbagh">ঢাকা: লালবাগ (আংশিক)</option><option value="kushtia">কুষ্টিয়া</option></optgroup><optgroup label="লকড — ম্যাপ ফাইল এখনো নেই"><option value="locked" disabled>🔒 গাজীপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নারায়ণগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নরসিংদী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মানিকগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মুন্সীগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কিশোরগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 টাঙ্গাইল — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ফরিদপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 গোপালগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মাদারীপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 রাজবাড়ী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 শরীয়তপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 চট্টগ্রাম — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কক্সবাজার — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কুমিল্লা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ব্রাহ্মণবাড়িয়া — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 চাঁদপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ফেনী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নোয়াখালী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 লক্ষ্মীপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 রাঙামাটি — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 খাগড়াছড়ি — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বান্দরবান — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 রাজশাহী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নাটোর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নওগাঁ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 চাঁপাইনবাবগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 পাবনা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 সিরাজগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বগুড়া — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 জয়পুরহাট — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 খুলনা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বাগেরহাট — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 সাতক্ষীরা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 যশোর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ঝিনাইদহ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মাগুরা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নড়াইল — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কুষ্টিয়া — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বরিশাল — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ভোলা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 পটুয়াখালী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 পিরোজপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ঝালকাঠি — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 বরগুনা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 সিলেট — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 মৌলভীবাজার — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 হবিগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 সুনামগঞ্জ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 রংপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 দিনাজপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ঠাকুরগাঁও — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 পঞ্চগড় — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নীলফামারী — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 লালমনিরহাট — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 কুড়িগ্রাম — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 গাইবান্ধা — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 ময়মনসিংহ — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 জামালপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 শেরপুর — ম্যাপ ফাইল নেই</option><option value="locked" disabled>🔒 নেত্রকোণা — ম্যাপ ফাইল নেই</option></optgroup></select> <a href="index.html">৬৪ জেলা</a><div id="msg">ম্যাপ প্রস্তুত হচ্ছে…</div></div>
 <canvas id="mini" class="p" width="140" height="140" style="right:8px;top:8px;padding:0"></canvas>
 <div style="position:fixed;bottom:2px;width:100%;text-align:center;font-size:11px">© OpenStreetMap contributors</div>
@@ -456,14 +494,17 @@ function build(){
 function inPoly(p,x,z){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.y>z)!=(b.y>z)&&x<(b.x-a.x)*(z-a.y)/(b.y-a.y)+a.x)c=!c}return c}
 function blocked(x,z){for(const dx of[-60,0,60])for(const dz of[-60,0,60]){const t=tiles[key(x+dx,z+dz)];if(t&&t.b.some(p=>inPoly(p,x,z)))return true}return false}
 function box(g,hex,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:hex}));m.position.set(x,y,z);g.add(m)}
-async function load(name){if(!AVAILABLE_MAPS.has(name)){$('msg').textContent='🔒 এই জেলার ম্যাপ ফাইল এখনো যোগ করা হয়নি';return}ready=false;const id=++job;treeCount=0;$('msg').textContent='ম্যাপ লোড হচ্ছে…';
- let d;try{const r=await fetch(MAPS+name+'.json');if(!r.ok)throw 0;d=await r.json()}catch(e){$('msg').textContent='ম্যাপ ফাইল পাওয়া যায়নি: maps/'+name+'.json';return}
- if(id!=job)return;data=d;currentMap=name;prepareWater(data.w);tiles={};structures=[];bridgeRoutes=[];boats=[];dockZones=[];bridgeCount=0;cityProps=0;roadBuildingsRemoved=0;ghatCount=0;T=0;sc=new THREE.Scene();sc.background=new THREE.Color(name==='dhaka-west'||name==='lalbagh'?'#a8c7d8':'#9fd0e8');sc.fog=new THREE.Fog(sc.background,150,480);
+async function load(name){if(!AVAILABLE_MAPS.has(name)){$('msg').textContent='🔒 এই জেলার ম্যাপ ফাইল এখনো যোগ করা হয়নি';return}ready=false;const id=++job;treeCount=0;showMapLoading(5,MAP_LABELS[name]+' ম্যাপ লোড হচ্ছে…');$('msg').textContent='ম্যাপ লোড হচ্ছে…';
+ let d;try{const r=await fetch(MAPS+name+'.json');if(!r.ok)throw 0;showMapLoading(18,'Map file পাওয়া গেছে • decompress ও parse হচ্ছে');d=await r.json()}catch(e){$('msg').textContent='ম্যাপ ফাইল পাওয়া যায়নি: maps/'+name+'.json';showMapLoading(100,'ম্যাপ ফাইল লোড হয়নি');return}
+ if(id!=job)return;
+ if(name==='meherpur')d.t=[];
+ showMapLoading(32,'রাস্তা, নদী ও ভবনের data প্রস্তুত হচ্ছে…');
+ data=d;currentMap=name;prepareWater(data.w);tiles={};structures=[];bridgeRoutes=[];boats=[];dockZones=[];bridgeCount=0;cityProps=0;roadBuildingsRemoved=0;ghatCount=0;T=0;sc=new THREE.Scene();sc.background=new THREE.Color(name==='dhaka-west'||name==='lalbagh'?'#a8c7d8':'#9fd0e8');sc.fog=new THREE.Fog(sc.background,150,480);
  sc.add(new THREE.HemisphereLight(0xffffff,0x55663a,.95));const s=new THREE.DirectionalLight(0xfff0cc,.45);s.position.set(1,2,1);sc.add(s);
- const g=new THREE.Mesh(new THREE.PlaneGeometry(6e4,6e4),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));g.rotation.x=-Math.PI/2;sc.add(g);build();
+ const groundSize=name==='kushtia'?180000:65000;const g=new THREE.Mesh(new THREE.PlaneGeometry(groundSize,groundSize),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));g.rotation.x=-Math.PI/2;sc.add(g);build();showMapLoading(73,'রাস্তা, ঘরবাড়ি ও নদীর দৃশ্য তৈরি হচ্ছে…');
  let best,bd=1e18;data.r.forEach(a=>{if(a[0]<3)return;for(let i=1;i<a.length-2;i+=2){const q=a[i]**2+a[i+1]**2;if(q<bd){bd=q;best=[a[i],a[i+1],Math.atan2(a[i+2]-a[i],a[i+3]-a[i+1])]}}});
-  me=hero;sc.add(me);me.visible=true;[me.position.x,me.position.z,yaw]=best;me.position.y=0;driving=null;actors(best[0],best[1]);const boatCount=addMapBoats();spd=0;ready=true;
- const roadLines=(data.r.length||0)+(data.l.length||0),railText=data.t.length?'রেললাইন আছে':'রেললাইন নেই';
+  me=hero;sc.add(me);me.visible=true;[me.position.x,me.position.z,yaw]=best;me.position.y=0;driving=null;actors(best[0],best[1]);const boatCount=addMapBoats();spd=0;ready=true;showMapLoading(94,'ট্রেন, নৌকা ও চলাচলের ব্যবস্থা প্রস্তুত হচ্ছে…');
+ const roadLines=(data.r.length||0)+(data.l.length||0),stationCount=Array.isArray(data.stations)?data.stations.length:0,railText=data.t.length?('রেললাইন আছে • station points '+stationCount):'রেললাইন নেই';
  $('msg').textContent=MAP_LABELS[name]+' • রাস্তা/লাইন '+roadLines+' • ভবন '+data.b.length.toLocaleString('bn-BD')+' • road overlap বাদ '+roadBuildingsRemoved+' • ব্রিজ '+bridgeCount+' • ঘাট '+ghatCount+' • নৌকা '+boatCount+' • গাছ '+treeCount.toLocaleString('bn-BD')+' • '+railText}
 const K={},km={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'};
 function press(k){if(!ready||k!=='f')return;const p=me.position;if(driving){const d=driving.W/2+1,x=driving.position.x+Math.cos(yaw)*d,z=driving.position.z-Math.sin(yaw)*d;p.copy(driving.position);if(!blocked(x,z))p.set(x,bridgeSurfaceY(x,z),z);driving=null;me.visible=true;spd=0;return}
@@ -472,18 +513,36 @@ function press(k){if(!ready||k!=='f')return;const p=me.position;if(driving){cons
  v.free=true;driving=v;yaw=v.rotation.y;spd=0;me.visible=false}
 const kk=e=>km[e.key]||e.code.replace('Key','').toLowerCase();onkeydown=e=>{const k=kk(e);if(!e.repeat)press(k);K[k]=1;if(km[e.key])e.preventDefault()};onkeyup=e=>K[kk(e)]=0;
 document.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>{press(k);K[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>K[k]=0});
-$('sel').onchange=e=>{e.target.blur();load(e.target.value)};
+$('sel').onchange=e=>{const name=e.target.value;e.target.blur();if(AVAILABLE_MAPS.has(name))showMapLoading(3,MAP_LABELS[name]+' ম্যাপ লোড হচ্ছে…');load(name)};
 const requestedMap=new URLSearchParams(location.search).get('map');
 const startingMap=AVAILABLE_MAPS.has(requestedMap)?requestedMap:'meherpur';
 $('sel').value=startingMap;
 const mc=$('mini').getContext('2d');
 function mini(p){mc.fillStyle='#7cc36a';mc.fillRect(0,0,140,140);mc.strokeStyle='#333';mc.beginPath();for(const a of data.r){if(Math.abs(a[1]-p.x)>500||Math.abs(a[2]-p.z)>500)continue;for(let i=1;i<a.length;i+=2)mc[i>1?'lineTo':'moveTo'](70+(a[i]-p.x)*.35,70+(a[i+1]-p.z)*.35)}mc.stroke();mc.fillStyle='#e01030';mc.fillRect(66,66,8,8)}
+
+function showMapLoading(percent,status){
+ const overlay=document.getElementById('map-loading-screen');
+ if(!overlay)return;
+ overlay.classList.remove('hidden');
+ const p=Math.max(0,Math.min(100,Math.round(percent)));
+ document.getElementById('map-load-bar').style.width=p+'%';
+ document.getElementById('map-load-percent').textContent=p+'%';
+ if(status)document.getElementById('map-load-status').textContent=status;
+}
+function hideMapLoading(){const overlay=document.getElementById('map-loading-screen');if(overlay)overlay.classList.add('hidden')}
+let mapLockTimer=0;
+function showMapLock(){
+ const el=document.getElementById('map-lock-toast');if(!el)return;
+ el.classList.add('show');clearTimeout(mapLockTimer);mapLockTimer=setTimeout(()=>el.classList.remove('show'),1800);
+ $('msg').textContent='🔒 ম্যাপের নির্ধারিত সীমানার বাইরে যাওয়া যাবে না';
+}
+
 const clock=new THREE.Clock;let n=0;
 (function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);if(!ready)return;
  const o=driving||me,f=(K.w?1:0)-(K.s?1:0),turn=(K.a?1:0)-(K.d?1:0);
  if(driving){spd+=f*14*dt;spd*=1-(f?.5:2)*dt;yaw+=turn*dt*1.6*Math.max(-1,Math.min(1,spd/6))}else{spd=f*5;yaw+=turn*dt*2.4}
  const x=o.position.x+Math.sin(yaw)*spd*dt,z=o.position.z+Math.cos(yaw)*spd*dt,r=driving?driving.L/2:.4,s=Math.sign(spd);
- if(blocked(x+Math.sin(yaw)*r*s,z+Math.cos(yaw)*r*s)||(!driving&&isWaterPoint(x,z)&&dockSurfaceY(x,z)===null&&bridgeSurfaceY(x,z)===0)||npc.some(v=>{if(v==driving)return false;const[a,b]=local(v,x,z);return a<v.L/2+(driving?driving.L/2:.6)&&b<v.W/2+(driving?driving.W/2:.4)&&Math.hypot(x-v.position.x,z-v.position.z)<Math.hypot(o.position.x-v.position.x,o.position.z-v.position.z)}))spd=0;else{o.position.x=x;o.position.z=z}
+ if(!window.BanglaWorldStream.canMove(x,z)||blocked(x+Math.sin(yaw)*r*s,z+Math.cos(yaw)*r*s)||(!driving&&isWaterPoint(x,z)&&dockSurfaceY(x,z)===null&&bridgeSurfaceY(x,z)===0)||npc.some(v=>{if(v==driving)return false;const[a,b]=local(v,x,z);return a<v.L/2+(driving?driving.L/2:.6)&&b<v.W/2+(driving?driving.W/2:.4)&&Math.hypot(x-v.position.x,z-v.position.z)<Math.hypot(o.position.x-v.position.x,o.position.z-v.position.z)}))spd=0;else{o.position.x=x;o.position.z=z}
  o.rotation.y=yaw;const p=o.position;T+=dt;
  if(!driving){
   const dock=dockSurfaceY(p.x,p.z),deck=bridgeSurfaceY(p.x,p.z);
@@ -497,6 +556,6 @@ window.BanglaWorldStream.mapTiles(p);window.BanglaWorldStream.update(dt,p);
  structures.forEach(o=>{if(o.group)o.group.visible=Math.hypot(o.x-p.x,o.z-p.z)<650});
  const b=driving?driving.L+8:6;cam.position.set(p.x-Math.sin(yaw)*b,p.y+(driving?6:4),p.z-Math.cos(yaw)*b);cam.lookAt(p.x,p.y+1.5,p.z);if(!(n++%6))mini(p);R.render(sc,cam)})();
 installEngineUpgrades();
-$('msg').textContent='মডেল লোড হচ্ছে…';{const L=new THREE.GLTFLoader;Promise.all(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','hero','colorful_house','modern_house','apartment_building'].map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
- if(n=='hero')return setupHero(g.scene);if(['colorful_house','modern_house','apartment_building'].includes(n)){TPL[n]=g.scene;return}const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}).catch(e=>{if(['colorful_house','modern_house','apartment_building'].includes(n)){console.warn('Building model failed:',n,e);return}throw e}))).then(()=>load(startingMap)).catch(e=>$('msg').textContent='মডেল লোড হয়নি')}
+$('msg').textContent='মডেল লোড হচ্ছে…';{const L=new THREE.GLTFLoader,modelNames=['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','hero','colorful_house','modern_house','apartment_building'];let modelLoaded=0;showMapLoading(0,'৩ডি মডেল প্রস্তুত হচ্ছে…');Promise.all(modelNames.map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
+ if(n=='hero')return setupHero(g.scene);if(['colorful_house','modern_house','apartment_building'].includes(n)){TPL[n]=g.scene;return}const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}).catch(e=>{if(['colorful_house','modern_house','apartment_building'].includes(n)){console.warn('Building model failed:',n,e);return}throw e}).finally(()=>{modelLoaded++;showMapLoading(Math.round(modelLoaded/modelNames.length*32),'৩ডি মডেল প্রস্তুত হচ্ছে ('+modelLoaded+'/'+modelNames.length+')')}))).then(()=>load(startingMap)).catch(e=>{ $('msg').textContent='মডেল লোড হয়নি';showMapLoading(100,'মডেল লোড হয়নি: '+String(e.message||e))})}
 </script></body></html>
