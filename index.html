@@ -16,9 +16,13 @@ button{font:700 18px 'Hind Siliguri',sans-serif;color:#fff;background:#c8102e;bo
 #pad,#act{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:5px}
 #pad{left:8px;grid-template-columns:repeat(3,56px)}#act{right:8px}
 
-#loading-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 30%,#174b42 0%,#092b2b 58%,#061b25 100%);color:#fff;transition:opacity .6s ease,visibility .6s ease}
+#loading-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 30%,#1d684f 0%,#0d3b32 54%,#061b25 100%);color:#fff;transition:opacity .6s ease,visibility .6s ease;overflow:hidden}
+#loading-screen:before{content:"";position:absolute;inset:0;opacity:.17;background-image:radial-gradient(#f0d477 1px,transparent 1px),linear-gradient(35deg,transparent 46%,#e8d28b 47%,transparent 48%);background-size:22px 22px,90px 90px;pointer-events:none}
 #loading-screen.loaded{opacity:0;visibility:hidden;pointer-events:none}
-.loading-card{width:min(390px,100%);text-align:center}
+.loading-card{position:relative;width:min(420px,100%);padding:24px 22px 22px;border:1px solid #e6cd7b8c;border-radius:24px;background:linear-gradient(145deg,#0b5948eF,#082c31f4);box-shadow:0 22px 80px #0008;text-align:center}
+.loading-culture{display:block;width:min(100%,360px);height:104px;margin:12px auto 8px}
+#district-lock-toast{position:fixed;left:50%;bottom:95px;z-index:9500;transform:translate(-50%,12px);opacity:0;pointer-events:none;max-width:84vw;padding:10px 15px;border:1px solid #f1d984;border-radius:12px;background:#173b32ed;color:#fff;box-shadow:0 8px 28px #0006;text-align:center;transition:opacity .2s,transform .2s}
+#district-lock-toast.show{opacity:1;transform:translate(-50%,0)}
 .loading-logo{width:104px;height:104px;margin:0 auto 18px;filter:drop-shadow(0 8px 18px #0008)}
 .loading-brand{font-size:clamp(25px,7vw,34px);font-weight:700;letter-spacing:.4px;line-height:1.2}
 .loading-tagline{font-size:14px;color:#c9e6dc;margin-top:7px}
@@ -27,7 +31,21 @@ button{font:700 18px 'Hind Siliguri',sans-serif;color:#fff;background:#c8102e;bo
 .loading-meta{display:flex;justify-content:space-between;gap:12px;margin-top:11px;font-size:13px;color:#d6e8df}
 #loading-percent{font-weight:700;color:#fff}
 </style></head><body>
-<div id="loading-screen" role="status" aria-live="polite"><div class="loading-card"><svg class="loading-logo" viewBox="0 0 120 120" role="img" aria-label="Bangladesh Limitless logo"><defs><linearGradient id="crest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4d35e"/><stop offset="1" stop-color="#c78d20"/></linearGradient></defs><path d="M60 5 105 22v34c0 29-18 48-45 59C33 104 15 85 15 56V22Z" fill="#f7f4e9" stroke="url(#crest)" stroke-width="4"/><path d="M60 13 97 27v29c0 23-14 39-37 49C37 95 23 79 23 56V27Z" fill="#006a4e"/><circle cx="60" cy="55" r="22" fill="#f42a41"/><path d="M35 78c11-8 17-14 25-14s15 6 25 14" fill="none" stroke="#f4d35e" stroke-width="3" stroke-linecap="round"/><path d="M35 86h50" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><div class="loading-brand">BANGLADESH LIMITLESS</div><div class="loading-tagline">বাংলাদেশের পথে, নিজের অ্যাডভেঞ্চার</div><div class="loading-track"><div id="loading-bar"></div></div><div class="loading-meta"><span id="loading-status">গেম প্রস্তুত হচ্ছে…</span><span id="loading-percent">0%</span></div></div></div><div id="hud" class="p"><b id="d"></b><span id="h"></span><br><span id="m"></span></div>
+<div id="loading-screen" role="status" aria-live="polite"><div class="loading-card"><svg class="loading-logo" viewBox="0 0 120 120" role="img" aria-label="Bangladesh Limitless logo"><defs><linearGradient id="crest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4d35e"/><stop offset="1" stop-color="#c78d20"/></linearGradient></defs><path d="M60 5 105 22v34c0 29-18 48-45 59C33 104 15 85 15 56V22Z" fill="#f7f4e9" stroke="url(#crest)" stroke-width="4"/><path d="M60 13 97 27v29c0 23-14 39-37 49C37 95 23 79 23 56V27Z" fill="#006a4e"/><circle cx="60" cy="55" r="22" fill="#f42a41"/><path d="M35 78c11-8 17-14 25-14s15 6 25 14" fill="none" stroke="#f4d35e" stroke-width="3" stroke-linecap="round"/><path d="M35 86h50" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><div class="loading-brand">BANGLADESH LIMITLESS</div><div class="loading-tagline">বাংলাদেশের পথে, নিজের অ্যাডভেঞ্চার</div><div class="loading-track"><div id="loading-bar"></div></div><div class="loading-meta"><span id="loading-status">গেম প্রস্তুত হচ্ছে…</span><span id="loading-percent">0%</span></div></div><svg class="loading-culture" viewBox="0 0 360 104" aria-label="বাংলাদেশের নৌকা, নদী ও রিকশা শিল্প">
+<path d="M4 77Q48 56 88 76T171 75T258 76T356 70" fill="none" stroke="#55b8ad" stroke-width="5"/>
+<path d="M4 89Q48 68 88 88T171 87T258 88T356 82" fill="none" stroke="#d7e6bd" stroke-width="2" stroke-dasharray="5 6"/>
+<path d="M42 53Q77 71 113 53L102 73Q78 82 54 73Z" fill="#9b5d32" stroke="#f2d175" stroke-width="2"/>
+<path d="M54 54Q78 28 101 54" fill="#e2c06a" stroke="#fff1b5" stroke-width="2"/>
+<path d="M78 40V12M67 16 78 12 90 16" fill="none" stroke="#f7e8bd" stroke-width="2"/>
+<path d="M192 31h102v48H192z" fill="#eadcc4" stroke="#d4ab4d" stroke-width="3"/>
+<path d="M185 32 243 8 301 32Z" fill="#b83d35" stroke="#f4d47e" stroke-width="2"/>
+<path d="M204 45h15v19h-15zm26 0h15v19h-15zm26 0h15v19h-15" fill="#0a6a4c"/>
+<path d="M192 78v-16h18v16m28 0V62h18v16" fill="none" stroke="#8e5932" stroke-width="2"/>
+<circle cx="321" cy="68" r="13" fill="none" stroke="#f2d17b" stroke-width="3"/>
+<circle cx="349" cy="68" r="13" fill="none" stroke="#f2d17b" stroke-width="3"/>
+<path d="M321 68h17l-8-24h19m-28 1h24l8 23" fill="none" stroke="#f2d17b" stroke-width="3" stroke-linejoin="round"/>
+<path d="M310 28h44l-5 17h-34z" fill="#c83e3c" stroke="#f1d078" stroke-width="2"/>
+</svg></div><div id="district-lock-toast">🔒 এই জেলা এখনো লকড</div><div id="hud" class="p"><b id="d"></b><span id="h"></span><br><span id="m"></span></div>
 <canvas id="map" class="p" width="130" height="170"></canvas>
 <select id="sel" class="p" aria-label="জেলা বেছে নিন"></select>
 <div id="pad"><i></i><button data-k="w">▲</button><i></i><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
@@ -48,6 +66,15 @@ const S=1800,P=(la,lo)=>({x:(lo-90.3)*S*.92,z:(23.8-la)*S});
 const D=RAW.split(';').map(r=>{const a=r.trim().split(',');return{n:a[0],...P(+a[1],+a[2]),l:a[3],t:a[4]}});
 const B=[[26.62,88.42],[26.3,88.9],[26.2,89.7],[25.3,89.85],[25.2,90.6],[25.18,92],[24.95,92.5],[24.2,91.95],[23.95,91.35],[23.3,91.2],[23,91.5],[23.7,91.85],[23.72,92.35],[22,92.65],[21.2,92.3],[20.7,92.35],[21.5,91.9],[22.3,91.7],[22.75,91.3],[22.2,90.85],[21.8,90.2],[21.65,89.1],[22.4,88.95],[23.2,88.85],[23.6,88.55],[24.2,88.7],[24.5,88.05],[24.9,88.15],[25.2,88.45],[25.8,88.1]].map(a=>P(...a));
 const inside=(x,z)=>B.reduce((c,a,i)=>{const b=B[(i+1)%B.length];return(a.z>z)!=(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x?!c:c},false);
+const OPEN_DISTRICTS=new Set(['মেহেরপুর','চুয়াডাঙ্গা','কুষ্টিয়া','ঢাকা']);
+function nearestDistrict(x,z){let best=null,distance=Infinity;for(const d of D){const q=Math.hypot(x-d.x,z-d.z);if(q<distance){distance=q;best=d}}return best}
+let districtLockTimer=0;
+function showDistrictLock(name){
+ const el=document.getElementById('district-lock-toast');if(!el)return;
+ el.textContent='🔒 '+name+' জেলা এখনো লকড — এই জায়গার ম্যাপ এখনো যোগ করা হয়নি';
+ el.classList.add('show');clearTimeout(districtLockTimer);
+ districtLockTimer=setTimeout(()=>el.classList.remove('show'),1900);
+}
 
 const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(R.domElement);
 const sc=new THREE.Scene();sc.background=new THREE.Color(0x9fd0e8);sc.fog=new THREE.Fog(0x9fd0e8,150,500);
@@ -183,7 +210,7 @@ function addTownRoadLoop(g){
  for(let x=-250;x<=140;x+=18){box(g,0xffffff,x,.22,-190,4,.02,.25);box(g,0xffffff,x,.22,190,4,.02,.25)}
  for(let z=-130;z<=130;z+=18){box(g,0xffffff,-300,.22,z,.25,.02,4);box(g,0xffffff,190,.22,z,.25,.02,4)}
 }
-function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;g.stationStopX=-180;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
+function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];g.d=d;g.stationStopX=null;let s=[...d.n].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const r=()=>(s=(s*16807+11)%2147483647)/2147483647;
  // Keep the original road axes and widths, extending them out to the outer T-junction loop.
  roadSeg(g,-300,0,190,0,12);roadSeg(g,0,-190,0,190,10);addTownRoadLoop(g);
  for(let x=-280;x<=180;x+=10)box(g,0xffffff,x,.22,0,4,.02,.3);
@@ -200,10 +227,8 @@ function town(d){const g=new THREE.Group();g.position.set(d.x,0,d.z);g.boxes=[];
   else for(let i=0;i<3;i++){const tx=px-5+i*5,tz=pz+r()*8-4,palm=r()<.35,h=palm?9:4;m(CG,g,0x6b4a2b,tx,h/2,tz,.4,h,.4);m(SG,g,0x2f6b35,tx,h+1,tz,palm?2.6:2.8,palm?1:2.8,palm?2.6:2.8)}}
  // bazaar stalls
  for(let i=0;i<6;i++){const x=-70+i*7;box(g,0x7a5230,x,1,9,4,2,2.5);box(g,[0xc8102e,0x1f7a4d,0xe8a317][i%3],x,3.4,9,5,.3,3.6)}label(g,'বাজার',-52,7,9);
- // Double railway + level crossing. The station platform remains beside the tracks.
- addDoubleRail(g);addRailJungle(g,r);addStation(g);
- g.gates=[-57,-39].map((z,i)=>{const a=new THREE.Group();a.position.set(i?6:-6,2,z);box(g,0x333333,i?6:-6,1,z,.6,2,.6);for(let k=0;k<6;k++)box(a,k%2?0xffffff:0xc8102e,(i?-1:1)*(k*2+1),0,0,2,.35,.35);a.dir=i?-1:1;g.add(a);return a});
- const tr=new THREE.Group();for(let i=0;i<6;i++){const c=TPL[i?'coach':'loco'].clone();c.rotation.y=Math.PI/2;c.position.set(i?-(i*18.3-.5):0,.4,TRAIN_TRACK_Z);tr.add(c)}g.add(tr);g.train=tr;
+ // Railway stations and trains are rendered only from verified real-map rail/station data.
+ g.stationStopX=null;g.train=null;g.gates=[];g.trainAtStation=false;g.closed=false;
  if(d.n=='ঢাকা'){ // flyover and metro
   box(g,0x8d8f93,0,7.6,32,120,.8,9);[-1,1].forEach(k=>{const o=box(g,0x8d8f93,k*80,3.8,32,Math.hypot(40,7.6),.8,9);o.rotation.z=-k*Math.atan(7.6/40);box(g,0xdddddd,0,8.5,32+k*4.4,120,1,.3)});
   for(let x=-55;x<=55;x+=22)if(x)m(CG,g,0x9a9a9a,x,3.6,32,1.3,7.2,1.3);label(g,'ফ্লাইওভার',30,13,32);
@@ -224,11 +249,11 @@ function drive(v,i,dt){if(v.free)return;let stop=false;const h=v.ns?(v.dir>0?0:M
  if(v.ns&&towns.get(cur)&&towns.get(cur).closed){const gap=((v.dir>0?-57:-39)-v.o)*v.dir-v.L/2;if(gap>-1&&gap<3)stop=true}
  if(!stop){v.o+=v.dir*v.v*dt;if(Math.abs(v.o)>112)v.o=-112*v.dir}
  v.position.set(cur.x+(v.ns?v.dir*3:v.o),0,cur.z+(v.ns?v.o:-v.dir*3));v.rotation.y=h}
-const sel=document.getElementById('sel'),openMaps=document.createElement('optgroup'),lockedMaps=document.createElement('optgroup');openMaps.label='খোলা আসল ম্যাপ';lockedMaps.label='লকড — ম্যাপ ফাইল নেই';[["মেহেরপুর","meherpur"],["চুয়াডাঙ্গা","chuadanga"],["কুষ্টিয়া","kushtia"],["ঢাকা: পশ্চিম","dhaka-west"],["ঢাকা: লালবাগ","lalbagh"]].forEach(([label,key])=>openMaps.appendChild(new Option(label,'map:'+key)));D.filter(d=>!['মেহেরপুর','চুয়াডাঙ্গা','ঢাকা'].includes(d.n)).forEach(d=>{const o=new Option('🔒 '+d.n+' — ম্যাপ নেই','locked');o.disabled=true;lockedMaps.appendChild(o)});sel.replaceChildren(openMaps,lockedMaps);sel.value='map:meherpur';sel.onchange=()=>{const v=sel.value;if(v.startsWith('map:'))location.href='real.html?map='+encodeURIComponent(v.slice(4));sel.blur()};
+const sel=document.getElementById('sel'),openMaps=document.createElement('optgroup'),lockedMaps=document.createElement('optgroup');openMaps.label='খোলা আসল ম্যাপ';lockedMaps.label='লকড — ম্যাপ ফাইল নেই';[["মেহেরপুর","meherpur"],["চুয়াডাঙ্গা","chuadanga"],["কুষ্টিয়া","kushtia"],["ঢাকা: পশ্চিম","dhaka-west"],["ঢাকা: লালবাগ","lalbagh"]].forEach(([label,key])=>openMaps.appendChild(new Option(label,'map:'+key)));D.filter(d=>!['মেহেরপুর','চুয়াডাঙ্গা','ঢাকা'].includes(d.n)).forEach(d=>{const o=new Option('🔒 '+d.n+' — ম্যাপ নেই','locked');o.disabled=true;lockedMaps.appendChild(o)});sel.replaceChildren(openMaps,lockedMaps);sel.value='map:meherpur';sel.onchange=()=>{const v=sel.value;if(v.startsWith('map:')){const name=v.slice(4);loadingStatus.textContent=name+' ম্যাপ লোড হচ্ছে…';loadingPercent.textContent='লোডিং';loadingBar.style.width='18%';document.getElementById('loading-screen').classList.remove('loaded');setTimeout(()=>location.href='real.html?map='+encodeURIComponent(name),120)}sel.blur()};
 function findTrainAccess(p){
  let engine=null,coach=null,engineDist=1e9,coachDist=1e9;
  towns.forEach(g=>{
-  const tr=g.train;if(!tr.visible)return;const baseX=g.position.x+tr.position.x,baseZ=g.position.z+TRAIN_TRACK_Z;
+  const tr=g.train;if(!tr||!tr.visible)return;const baseX=g.position.x+tr.position.x,baseZ=g.position.z+TRAIN_TRACK_Z;
   const ex=baseX+8,ez=baseZ-5,ed=Math.hypot(p.x-ex,p.z-ez);
   if(g.trainAtStation&&ed<engineDist){engineDist=ed;engine={town:g,x:ex,z:ez,d:ed}}
   tr.children.forEach((c,i)=>{if(i===0)return;const cx=baseX+c.position.x,cz=baseZ-5,cd=Math.hypot(p.x-cx,p.z-cz);if(cd<coachDist){coachDist=cd;coach={town:g,x:cx,z:cz,localX:c.position.x,d:cd}}});
@@ -262,15 +287,18 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||m
  if(trainRole){spd=trainRole.type==='driver'?((K.w?1:0)-(K.s?1:0))*22:0}else if(driving){spd+=f*30*dt;spd*=1-(f?.6:2.5)*dt;yaw+=turn*dt*1.7*Math.max(-1,Math.min(1,spd/10))}else{spd=f*(f>0?11:5);yaw+=turn*dt*2.6}
  let nx=o.position.x+Math.sin(yaw)*spd*dt,nz=o.position.z+Math.cos(yaw)*spd*dt;
  const tn=towns.get(cur);let hit=!inside(nx,nz),gate=false;
+ const destinationDistrict=nearestDistrict(nx,nz);
+ if(destinationDistrict&&!OPEN_DISTRICTS.has(destinationDistrict.n)){hit=true;showDistrictLock(destinationDistrict.n)}
  if(tn){const lx=nx-cur.x,lz=nz-cur.z,pz=o.position.z-cur.z;if(o.position.y<2&&tn.boxes.some(b=>Math.abs(lx-b[0])<b[2]&&Math.abs(lz-b[1])<b[3]))hit=true;
   if(tn.closed&&Math.abs(lx)<8&&[-57,-39].some(g=>(pz-g)*(lz-g)<=0))gate=hit=true}
  npc.forEach(v=>{if(v==driving||Math.abs(o.position.y-v.position.y)>2)return;const dx=nx-v.position.x,dz=nz-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);if(Math.abs(dx*a+dz*c)<v.L/2+(driving?driving.L/2:.6)&&Math.abs(dx*c-dz*a)<v.W/2+(driving?driving.W/2:.4)&&Math.hypot(dx,dz)<Math.hypot(o.position.x-v.position.x,o.position.z-v.position.z))hit=true});
- if(tn){const tx=tn.train.position.x,lx=nx-cur.x;if(o.position.y<2&&Math.abs(nz-cur.z-TRAIN_TRACK_Z)<2.6&&lx<tx+10&&lx>tx-102)hit=true}
+ if(tn&&tn.train){const tx=tn.train.position.x,lx=nx-cur.x;if(o.position.y<2&&Math.abs(nz-cur.z-TRAIN_TRACK_Z)<2.6&&lx<tx+10&&lx>tx-102)hit=true}
  if(trainRole){/* train role positions are updated with the train below */}else if(hit)spd=0;else{o.position.x=nx;o.position.z=nz}if(!trainRole)o.position.y=ramp(o.position.x,o.position.z,o.position.y);o.rotation.y=yaw;
  if(trainRole){walkHero(walk*2.2,false)}else if(driving)me.position.copy(o.position);else{walk+=Math.abs(spd)*dt;walkHero(walk*2.2,!!spd)}
  const p=o.position;let best=1e9;D.forEach(d=>{const k=Math.hypot(d.x-p.x,d.z-p.z);if(k<best){best=k;cur=d}if(k<500&&!towns.has(d))towns.set(d,town(d));else if(k>650&&towns.has(d)){sc.remove(towns.get(d));towns.delete(d)}});
  const activeTrainTown=trainRole?trainRole.town:towns.get(cur);
  towns.forEach(g=>{
+  if(!g.train)return;
   const active=g===activeTrainTown;g.train.visible=active;
   if(!active){g.trainAtStation=false;g.closed=false;g.gates.forEach(a=>{const goal=a.dir*1.4;a.rotation.z+=(goal-a.rotation.z)*Math.min(1,dt*3)});return}
  const phase=T%40;let x;
@@ -306,5 +334,5 @@ document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).the
  if(n=='hero')return setupHero(g.scene);
  if(HOUSE_MODELS.includes(n)){TPL[n]=g.scene;return}
  const spec=SPEC[n];TPL[n]=spec?fit(g.scene,spec[0],spec[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)
- }).catch(e=>{if(HOUSE_MODELS.includes(n)){console.warn('Optional building model failed:',n,e);return}throw e}).finally(()=>{loaded++;updateLoading()})))}).then(()=>{loadingStatus.textContent='গেম শুরু হচ্ছে…';setTimeout(()=>{document.getElementById('loading-screen').classList.add('loaded');setTimeout(()=>document.getElementById('loading-screen').remove(),650)},350);spawn();go(D.find(d=>d.n==='মেহেরপুর')||D[0]);loop()}).catch(e=>{loadingStatus.textContent='মডেল লোড হয়নি: '+String(e.message||e);loadingPercent.textContent='ত্রুটি';});
+ }).catch(e=>{if(HOUSE_MODELS.includes(n)){console.warn('Optional building model failed:',n,e);return}throw e}).finally(()=>{loaded++;updateLoading()})))}).then(()=>{loadingStatus.textContent='গেম শুরু হচ্ছে…';setTimeout(()=>{document.getElementById('loading-screen').classList.add('loaded')},350);spawn();go(D.find(d=>d.n==='মেহেরপুর')||D[0]);loop()}).catch(e=>{loadingStatus.textContent='মডেল লোড হয়নি: '+String(e.message||e);loadingPercent.textContent='ত্রুটি';});
 </script></body></html>
