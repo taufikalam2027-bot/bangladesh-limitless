@@ -447,13 +447,251 @@ function installEngineUpgrades() {
         " sky=mix(sky,vec3(0.91,0.94,0.96),clamp(cloudAlpha,0.0,0.82));\n" +
         " gl_FragColor=vec4(sky,1.0);}"
     });
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(12000, 32, 20), skyMaterial);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(760, 32, 20), skyMaterial);
     mesh.frustumCulled = false;
     mesh.renderOrder = -100;
     sc.add(mesh);
     sc.background = null;
     return mesh;
   }
+
+
+  const baseBuild = build;
+  let kushtiaBuildingCells = new Map();
+  let kushtiaRoadCells = new Map();
+  let kushtiaRailCells = new Map();
+  let kushtiaRoadsProcessed = new Set();
+  let kushtiaRoadChunksBuilt = new Set();
+  let kushtiaBuildingChunksBuilt = new Set();
+  let kushtiaTreeChunksBuilt = new Set();
+  let kushtiaGeneratedChunks = new Set();
+
+  const chunkKey = (x, z) => Math.floor(x / S) + "," + Math.floor(z / S);
+  function addToBucket(map, key, value) {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(value);
+  }
+  function buildKushtiaIndexes() {
+    kushtiaBuildingCells = new Map();
+    kushtiaRoadCells = new Map();
+    kushtiaRailCells = new Map();
+    kushtiaRoadsProcessed = new Set();
+    kushtiaRoadChunksBuilt = new Set();
+    kushtiaBuildingChunksBuilt = new Set();
+    kushtiaTreeChunksBuilt = new Set();
+    kushtiaGeneratedChunks = new Set();
+
+    // Building index: keep the original map data, but group footprints by spatial cell.
+    for (let i = 0; i < data.b.length; i++) {
+      const raw = data.b[i];
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (let j = 1; j < raw.length - 1; j += 2) {
+        const x = raw[j], z = raw[j + 1];
+        if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+      }
+      if (!Number.isFinite(minX)) continue;
+      addToBucket(kushtiaBuildingCells, chunkKey((minX + maxX) * 0.5, (minZ + maxZ) * 0.5), { raw, id: i });
+    }
+
+    // Spline-sampled road segments are indexed by the cells they actually cross.
+    for (let id = 0; id < data.r.length; id++) {
+      const raw = data.r[id], points = pts(raw, 1);
+      if (points.length < 2) continue;
+      let length = 0;
+      for (let i = 1; i < points.length; i++) length += points[i].distanceTo(points[i - 1]);
+      const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, 0, p.y)), false, "centripetal", 0.45);
+      const divisions = Math.max(points.length * 5, Math.min(1800, Math.ceil(length / 22)));
+      const samples = curve.getPoints(divisions);
+      for (let i = 1; i < samples.length; i++) {
+        const a = samples[i - 1], b = samples[i];
+        if (Math.hypot(b.x - a.x, b.z - a.z) < 0.2) continue;
+        const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
+        addToBucket(kushtiaRoadCells, chunkKey(midX, midZ), {
+          a: new THREE.Vector2(a.x, a.z), b: new THREE.Vector2(b.x, b.z),
+          width: Math.max(1, Number(raw[0]) || 5), roadId: id
+        });
+      }
+    }
+
+    // Rail paths are also sampled and streamed by cell.
+    for (let id = 0; id < (data.t || []).length; id++) {
+      const points = pts(data.t[id]);
+      if (points.length < 2) continue;
+      let length = 0;
+      for (let i = 1; i < points.length; i++) length += points[i].distanceTo(points[i - 1]);
+      const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, 0, p.y)), false, "centripetal", 0.45);
+      const samples = curve.getPoints(Math.max(points.length * 5, Math.min(1200, Math.ceil(length / 24))));
+      for (let i = 1; i < samples.length; i++) {
+        const a = samples[i - 1], b = samples[i];
+        addToBucket(kushtiaRailCells, chunkKey((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), {
+          a: new THREE.Vector2(a.x, a.z), b: new THREE.Vector2(b.x, b.z)
+        });
+      }
+    }
+  }
+
+  function addKushtiaBuilding(raw, id) {
+    const p = pts(raw, 1);
+    if (p.length < 3 || buildingOnRoad(p)) {
+      if (p.length >= 3) roadBuildingsRemoved++;
+      return;
+    }
+    const xs = p.map(q => q.x), zs = p.map(q => q.y);
+    const w = Math.max(...xs) - Math.min(...xs), d = Math.max(...zs) - Math.min(...zs);
+    const cx = (Math.min(...xs) + Math.max(...xs)) * 0.5;
+    const cz = (Math.min(...zs) + Math.max(...zs)) * 0.5;
+    const targetTile = tile(cx, cz);
+    const models = ["colorful_house", "modern_house", "apartment_building"];
+    if (w * d >= 35 && w * d <= 500 && w >= 4 && d >= 4 && id % 90 === 0) {
+      const model = TPL[models[Math.floor(id / 90) % models.length]];
+      if (model) {
+        const house = putHouse(model, p, w, d);
+        if (house) {
+          sc.add(house);
+          targetTile.objs.push(house);
+          indexBuilding(p);
+          return;
+        }
+      }
+    }
+    const levels = 1 + (id * 7 % 3 === 0 ? 1 : 0);
+    const height = 3.2 * (Number(raw[0]) || levels);
+    const palette = ["#e9d8b4", "#d98c6a", "#9fc7b5", "#f0e6e0", "#b8c4dd", "#c9a27e"];
+    const color = palette[id % palette.length];
+    for (let j = 0; j < p.length; j++) {
+      const a = p[j], b = p[(j + 1) % p.length];
+      quad(targetTile, [a.x, 0, a.y], [b.x, 0, b.y], [b.x, height, b.y], [a.x, height, a.y], color);
+    }
+    THREE.ShapeUtils.triangulateShape(p, []).forEach(face => tri(targetTile, ...face.map(i => [p[i].x, height, p[i].y]), id % 3 ? "#8d8f93" : "#9a5540"));
+    indexBuilding(p);
+  }
+
+  function buildKushtiaRoadCell(key) {
+    if (kushtiaRoadChunksBuilt.has(key)) return;
+    kushtiaRoadChunksBuilt.add(key);
+    const segments = kushtiaRoadCells.get(key) || [];
+    const processedHere = new Set();
+    for (const seg of segments) {
+      line([seg.a, seg.b], seg.width, 0.1, seg.width < 3 ? "#9a8a6a" : "#4a4b50", true);
+      if (!processedHere.has(seg.roadId) && !kushtiaRoadsProcessed.has(seg.roadId)) {
+        processedHere.add(seg.roadId);
+        kushtiaRoadsProcessed.add(seg.roadId);
+        makeRoadBridge(data.r[seg.roadId]);
+      }
+    }
+    const rails = kushtiaRailCells.get(key) || [];
+    for (const seg of rails) {
+      line([seg.a, seg.b], 4, 0.14, "#5a4a3a");
+      line([seg.a, seg.b], 1.6, 0.16, "#aaaaaa");
+    }
+  }
+
+  function buildKushtiaBuildingCell(key) {
+    if (kushtiaBuildingChunksBuilt.has(key)) return;
+    kushtiaBuildingChunksBuilt.add(key);
+    const items = kushtiaBuildingCells.get(key) || [];
+    for (const item of items) addKushtiaBuilding(item.raw, item.id);
+  }
+
+  function scatterKushtiaTrees(ix, iz) {
+    if (kushtiaTreeChunksBuilt.has(ix + "," + iz)) return;
+    kushtiaTreeChunksBuilt.add(ix + "," + iz);
+    let seed = (Math.imul(ix + 100000, 1664525) ^ Math.imul(iz + 100000, 1013904223) ^ 0x45d9f3b) >>> 0;
+    const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const added = [];
+    const minDistance = 24;
+    for (let attempt = 0; attempt < 90 && added.length < 11; attempt++) {
+      const x = (ix + 0.08 + rand() * 0.84) * S;
+      const z = (iz + 0.08 + rand() * 0.84) * S;
+      if (isWaterPoint(x, z) || blocked(x, z)) continue;
+      let clear = true;
+      for (let dx = -1; dx <= 1 && clear; dx++) for (let dz = -1; dz <= 1 && clear; dz++) {
+        const t = tiles[(ix + dx) + "," + (iz + dz)];
+        if (t) for (const q of t.trees) if (Math.hypot(x - q.x, z - q.z) < minDistance) { clear = false; break; }
+      }
+      if (!clear) continue;
+      const item = { x, z, h: 5.3 + rand() * 3.7, r: 2.0 + rand() * 1.4 };
+      tile(x, z).trees.push(item);
+      added.push(item);
+      treeCount++;
+    }
+    const t = tile((ix + 0.5) * S, (iz + 0.5) * S);
+    if (t.trees.length && !t.treeGroup) addTreeInstances(t);
+  }
+
+  function ensureKushtiaChunk(ix, iz) {
+    const key = ix + "," + iz;
+    kushtiaGeneratedChunks.add(key);
+    buildKushtiaRoadCell(key);
+    buildKushtiaBuildingCell(key);
+    scatterKushtiaTrees(ix, iz);
+  }
+
+  function unloadKushtiaChunk(key) {
+    const t = tiles[key];
+    if (t) {
+      if (t.m && t.m.parent) t.m.parent.remove(t.m);
+      if (t.m && t.m.geometry) t.m.geometry.dispose();
+      if (t.treeGroup && t.treeGroup.parent) t.treeGroup.parent.remove(t.treeGroup);
+      t.objs.forEach(o => { if (o.parent) o.parent.remove(o); });
+      delete tiles[key];
+    }
+    kushtiaGeneratedChunks.delete(key);
+    kushtiaRoadChunksBuilt.delete(key);
+    kushtiaBuildingChunksBuilt.delete(key);
+    kushtiaTreeChunksBuilt.delete(key);
+  }
+
+  function syncKushtiaChunks(px, pz) {
+    if (currentMap !== "kushtia" || !data) return;
+    const cx = Math.floor(px / S), cz = Math.floor(pz / S);
+    const active = new Set();
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+      const ix = cx + dx, iz = cz + dz, key = ix + "," + iz;
+      active.add(key);
+      buildKushtiaRoadCell(key);
+    }
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+      const ix = cx + dx, iz = cz + dz;
+      buildKushtiaBuildingCell(ix + "," + iz);
+    }
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+      ensureKushtiaChunk(cx + dx, cz + dz);
+    }
+    for (const key of Array.from(kushtiaGeneratedChunks)) {
+      if (active.has(key)) continue;
+      const parts = key.split(",").map(Number);
+      if (Math.abs(parts[0] - cx) > 4 || Math.abs(parts[1] - cz) > 4) unloadKushtiaChunk(key);
+    }
+  }
+
+  function buildKushtiaMap() {
+    // Water is triangulated once; its shader remains animated while map chunks stream.
+    data.w.forEach(raw => flat(pts(raw), 0.05, "#3b8fc0"));
+    data.l.forEach(raw => line(pts(raw), 8, 0.04, "#3b8fc0"));
+    buildKushtiaIndexes();
+    let best = null, bestDistance = Infinity;
+    for (const road of data.r) {
+      if (road[0] < 3) continue;
+      for (let i = 1; i < road.length - 2; i += 2) {
+        const q = road[i] * road[i] + road[i + 1] * road[i + 1];
+        if (q < bestDistance) bestDistance = q, best = [road[i], road[i + 1]];
+      }
+    }
+    const sx = best ? best[0] : 0, sz = best ? best[1] : 0;
+    const ix = Math.floor(sx / S), iz = Math.floor(sz / S);
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) buildKushtiaRoadCell((ix + dx) + "," + (iz + dz));
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) buildKushtiaBuildingCell((ix + dx) + "," + (iz + dz));
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) ensureKushtiaChunk(ix + dx, iz + dz);
+    ghatCount = addRiverAccess();
+  }
+
+  build = function() {
+    if (currentMap === "kushtia") return buildKushtiaMap();
+    return baseBuild();
+  };
 
   const baseLoad = load;
   load = async function(name) {
@@ -485,6 +723,7 @@ function installEngineUpgrades() {
         skyMesh.position.copy(cam.position);
         skyMesh.material.uniforms.uTime.value = time;
       }
+      if (player && currentMap === "kushtia") syncKushtiaChunks(player.x, player.z);
       if (player) syncTerrainChunks(player.x, player.z);
     },
     stats: function() {
