@@ -123,6 +123,7 @@ class Boundaries(osmium.SimpleHandler):
         super().__init__()
         self.factory=osmium.geom.WKBFactory()
         self.items={}
+        self.levels={}
         self.admin_levels={}
         self.named_candidates=[]
     def relation(self,r):
@@ -159,11 +160,13 @@ class Boundaries(osmium.SimpleHandler):
             if not g.is_empty:
                 label=t.get("name:en") or t.get("name") or slug
                 # Prefer a district-level relation over a same-name subarea.
+                new_level=t.get("admin_level","")
                 old=self.items.get(slug)
-                score=lambda item: (0 if item[1].get("admin_level") in ("4","5") else 1)
-                current_tags={**t}
-                if old is None or score((g,current_tags)) < score(old):
-                    self.items[slug]=(g,current_tags)
+                old_level=self.levels.get(slug,"")
+                rank=lambda level: (0 if level=="4" else (1 if level=="5" else 2))
+                if old is None or rank(new_level) < rank(old_level):
+                    self.items[slug]=(g,label)
+                    self.levels[slug]=new_level
 
 class Features(osmium.SimpleHandler):
     def __init__(self,bounds):
