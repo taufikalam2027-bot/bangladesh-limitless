@@ -544,19 +544,24 @@ function installEngineUpgrades() {
   const HOUSE_BATCH_TAG = "__banglaHouseBatch";
   let houseChunksBuilt = new Set();
 
-  function findPrefabMesh(model) {
-    let found = null;
-    if (!model) return null;
-    model.traverse(node => { if (!found && node.isMesh && node.geometry && node.material) found = node; });
+  function findPrefabMeshes(model) {
+    const found = [];
+    if (!model) return found;
+    model.updateMatrixWorld(true);
+    model.traverse(node => {
+      if (node.isMesh && node.geometry && node.material) found.push(node);
+    });
     return found;
   }
 
-  function getHouseInstanceMatrix(model, poly) {
+  function getHouseInstanceMatrices(model, poly) {
     const xs = poly.map(q => q.x), zs = poly.map(q => q.y);
     const width = Math.max(...xs) - Math.min(...xs);
     const depth = Math.max(...zs) - Math.min(...zs);
     if (!(width > 0.2 && depth > 0.2)) return null;
 
+    // Keep the full GLB hierarchy. A house can contain several meshes/materials;
+    // instancing only its first mesh was the source of the broken, partial models.
     const object = model.clone(true);
     object.updateMatrixWorld(true);
     let bounds = new THREE.Box3().setFromObject(object);
@@ -573,7 +578,7 @@ function installEngineUpgrades() {
     bounds.setFromObject(object);
     size = bounds.getSize(new THREE.Vector3());
 
-    // Preserve the GLB's proportions and texture; only scale it uniformly to the footprint.
+    // Uniform scaling preserves the supplied model's dimensions, detail and materials.
     const scale = Math.min(width * 0.94 / size.x, depth * 0.94 / size.z);
     const center = bounds.getCenter(new THREE.Vector3());
     object.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
@@ -586,22 +591,20 @@ function installEngineUpgrades() {
     root.add(object);
     root.updateMatrixWorld(true);
 
-    let matrix = null;
+    const matrices = [];
     object.traverse(node => {
-      if (!matrix && node.isMesh) {
-        node.updateWorldMatrix(true, false);
-        matrix = node.matrixWorld.clone();
-      }
+      if (!node.isMesh || !node.geometry || !node.material) return;
+      node.updateWorldMatrix(true, false);
+      matrices.push(node.matrixWorld.clone());
     });
-    return matrix;
+    return matrices.length ? matrices : null;
   }
 
-  function getHouseSourceMesh(name) {
+  function getHouseSourceMeshes(name) {
     if (HOUSE_SOURCE_MESHES.has(name)) return HOUSE_SOURCE_MESHES.get(name);
-    const source = findPrefabMesh(TPL[name]);
-    if (!source) return null;
-    HOUSE_SOURCE_MESHES.set(name, source);
-    return source;
+    const sources = findPrefabMeshes(TPL[name]);
+    HOUSE_SOURCE_MESHES.set(name, sources);
+    return sources;
   }
 
   function addKushtiaBuilding(raw, id, matricesByPrefab) {
@@ -625,9 +628,9 @@ function installEngineUpgrades() {
       console.error("Required 3D house prefab is unavailable:", prefab);
       return false;
     }
-    const matrix = getHouseInstanceMatrix(model, poly);
-    if (!matrix) return false;
-    matricesByPrefab[index].push(matrix);
+    const matrices = getHouseInstanceMatrices(model, poly);
+    if (!matrices) return false;
+    matricesByPrefab[index].push(matrices);
     indexBuilding(poly);
     return true;
   }
@@ -640,18 +643,26 @@ function installEngineUpgrades() {
     const group = new THREE.Group();
     group.userData[HOUSE_BATCH_TAG] = true;
     for (let index = 0; index < HOUSE_PREFABS.length; index++) {
-      const matrices = matricesByPrefab[index];
-      if (!matrices.length) continue;
-      const source = getHouseSourceMesh(HOUSE_PREFABS[index]);
-      if (!source) continue;
-      const batch = new THREE.InstancedMesh(source.geometry, source.material, matrices.length);
-      batch.name = "realistic-house-glb-" + HOUSE_PREFABS[index];
-      batch.frustumCulled = false;
-      batch.castShadow = true;
-      batch.receiveShadow = true;
-      for (let i = 0; i < matrices.length; i++) batch.setMatrixAt(i, matrices[i]);
-      batch.instanceMatrix.needsUpdate = true;
-      group.add(batch);
+      const buildingMatrices = matricesByPrefab[index];
+      if (!buildingMatrices.length) continue;
+      const sourceMeshes = getHouseSourceMeshes(HOUSE_PREFABS[index]);
+      // One instanced batch per child mesh preserves every piece of the original GLB.
+      for (let meshIndex = 0; meshIndex < sourceMeshes.length; meshIndex++) {
+        const source = sourceMeshes[meshIndex];
+        const matrices = buildingMatrices
+          .map(parts => parts[meshIndex])
+          .filter(Boolean);
+        if (!source || !matrices.length) continue;
+        const batch = new THREE.InstancedMesh(source.geometry, source.material, matrices.length);
+        batch.name = "realistic-house-glb-" + HOUSE_PREFABS[index] + "-mesh-" + meshIndex;
+        batch.frustumCulled = false;
+        batch.castShadow = true;
+        batch.receiveShadow = true;
+        batch.renderOrder = source.renderOrder || 0;
+        for (let i = 0; i < matrices.length; i++) batch.setMatrixAt(i, matrices[i]);
+        batch.instanceMatrix.needsUpdate = true;
+        group.add(batch);
+      }
     }
     if (group.children.length) {
       sc.add(group);
