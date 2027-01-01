@@ -903,8 +903,8 @@ function installEngineUpgrades() {
     }).filter(item => Number.isFinite(item.x) && Number.isFinite(item.z));
   }
 
-  function stationRailHeading(x, z) {
-    let best = Infinity, heading = 0;
+  function stationRailPlacement(x, z) {
+    let best = Infinity, placement = null;
     for (const raw of data.t || []) {
       const p = pts(raw);
       for (let i = 1; i < p.length; i++) {
@@ -915,19 +915,20 @@ function installEngineUpgrades() {
         const distance = Math.hypot(x - px, z - pz);
         if (distance < best) {
           best = distance;
-          heading = Math.atan2(dx, dz);
+          placement = { x: px, z: pz, heading: Math.atan2(dx, dz), distance };
         }
       }
     }
-    return best <= 180 ? heading : null;
+    // Snap verified station coordinates to the mapped railway rather than floating the platform away.
+    return best <= 450 ? placement : null;
   }
 
   function renderMappedStations() {
     const records = mappedStationRecords();
     let rendered = 0;
     for (const record of records) {
-      const heading = stationRailHeading(record.x, record.z);
-      if (heading === null) continue;
+      const placement = stationRailPlacement(record.x, record.z);
+      if (!placement) continue;
       const group = new THREE.Group();
       const material = color => new THREE.MeshLambertMaterial({ color });
       const makeBox = (x, y, z, w, h, d, tint) => {
@@ -946,11 +947,21 @@ function installEngineUpgrades() {
       }
       makeBox(5.4, 5.8, 0, 8.4, 0.32, 51, 0x9b3029);
       makeBox(5.4, 6.05, -25, 3, 0.75, 0.2, 0xf2e8d5);
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 5.4), material(0x0b5d46));
-      sign.position.set(13.2, 5.6, -7.0);
-      group.add(sign);
-      group.position.set(record.x, 0, record.z);
-      group.rotation.y = heading;
+      const signCanvas = document.createElement("canvas");
+      signCanvas.width = 640; signCanvas.height = 128;
+      const signContext = signCanvas.getContext("2d");
+      signContext.fillStyle = "#0b5d46"; signContext.fillRect(0, 0, 640, 128);
+      signContext.strokeStyle = "#e8cc72"; signContext.lineWidth = 9; signContext.strokeRect(5, 5, 630, 118);
+      signContext.fillStyle = "#fff"; signContext.font = "bold 52px sans-serif";
+      signContext.textAlign = "center"; signContext.textBaseline = "middle";
+      signContext.fillText(record.name, 320, 64, 600);
+      const signTexture = new THREE.CanvasTexture(signCanvas);
+      const nameSign = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 2.1), new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide }));
+      nameSign.position.set(13.2, 6.15, -7.0);
+      nameSign.rotation.y = Math.PI / 2;
+      group.add(nameSign);
+      group.position.set(placement.x, 0, placement.z);
+      group.rotation.y = placement.heading;
       sc.add(group);
       structures.push({ group, x: record.x, z: record.z });
       rendered++;
