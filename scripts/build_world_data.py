@@ -33,11 +33,19 @@ DISTRICTS = {
 "sirajganj":["Sirajganj"],"sunamganj":["Sunamganj"],"sylhet":["Sylhet"],
 "tangail":["Tangail"],"thakurgaon":["Thakurgaon"]
 }
+def normalise_name(name):
+    key = re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name or "").encode("ascii","ignore").decode().lower())
+    # OSM boundary names can be written as "Dhaka District", "Dhaka Zila", etc.
+    for suffix in ("district", "zillah", "zilla", "zila"):
+        if key.endswith(suffix):
+            key = key[:-len(suffix)]
+            break
+    return key
+
 ALIAS = {}
 for slug, names in DISTRICTS.items():
     for name in names:
-        key = re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name).encode("ascii","ignore").decode().lower())
-        ALIAS[key] = slug
+        ALIAS[normalise_name(name)] = slug
 
 WIDTH = {"motorway":22,"trunk":16,"primary":12,"secondary":9,"tertiary":7,
          "unclassified":6,"residential":5.5,"living_street":4,"service":3.5,
@@ -112,17 +120,50 @@ def tags_keep(t):
 
 class Boundaries(osmium.SimpleHandler):
     def __init__(self):
-        super().__init__(); self.factory=osmium.geom.WKBFactory(); self.items={}
+        super().__init__()
+        self.factory=osmium.geom.WKBFactory()
+        self.items={}
+        self.admin_levels={}
+        self.named_candidates=[]
+    def relation(self,r):
+        t=tags_of(r)
+        if t.get("boundary")!="administrative":
+            return
+        level=t.get("admin_level","(missing)")
+        self.admin_levels[level]=self.admin_levels.get(level,0)+1
+        names=[]
+        for field in ("name:en","name","official_name:en","official_name","alt_name:en","alt_name","short_name"):
+            value=t.get(field)
+            if value:
+                names.extend(part.strip() for part in value.split(";") if part.strip())
+        for name in names:
+            slug=ALIAS.get(normalise_name(name))
+            if slug:
+                self.named_candidates.append({"id":r.id,"slug":slug,"name":name,"admin_level":level})
+                break
     def area(self,a):
         t=tags_of(a)
-        if a.from_way() or t.get("boundary")!="administrative" or t.get("admin_level")!="4": return
-        slug=None
-        for name in (t.get("name:en"),t.get("name"),t.get("official_name:en")):
-            key=re.sub(r"[^a-z0-9]","",unicodedata.normalize("NFKD",name or "").encode("ascii","ignore").decode().lower())
-            if key in ALIAS: slug=ALIAS[key]; break
+        if a.from_way() or t.get("boundary")!="administrative":
+            return
+        # District boundaries are selected by their exact district name. We
+        # log admin_level values rather than assuming a globally fixed level.
+        # Bangladesh tagging can vary between mapped relations.
+        names=[]
+        for field in ("name:en","name","official_name:en","official_name","alt_name:en","alt_name","short_name"):
+            value=t.get(field)
+            if value:
+                names.extend(part.strip() for part in value.split(";") if part.strip())
+        slug=next((ALIAS[normalise_name(name)] for name in names if normalise_name(name) in ALIAS),None)
         if slug:
             g=wkb.loads(self.factory.create_multipolygon(a),hex=True)
-            if not g.is_empty: self.items[slug]=(g,t.get("name:en") or t.get("name") or slug)
+            if not g.is_empty:
+                label=t.get("name:en") or t.get("name") or slug
+                # Prefer a district-level relation over a same-name subarea.
+                old=self.items.get(slug)
+                score=lambda item: (0 if item[1].get("admin_level") in ("4","5") else 1)
+                current_tags={**t}
+                if old is None or score((g,current_tags)) < score(old):
+                    self.items[slug]=(g,current_tags)
 
 class Features(osmium.SimpleHandler):
     def __init__(self,bounds):
@@ -216,6 +257,8 @@ def main():
     if not p.exists(): raise SystemExit(f"Missing PBF: {p}")
     print("Reading 64 Bangladesh district boundaries...",flush=True)
     bh=Boundaries(); bh.apply_file(str(p),locations=True)
+    print(f"Administrative relation levels: {bh.admin_levels}",flush=True)
+    print(f"Named district relation candidates: {bh.named_candidates[:80]}",flush=True)
     missing=sorted(set(DISTRICTS)-set(bh.items))
     print(f"Boundary matches: {len(bh.items)}/64; missing={missing}",flush=True)
     if missing: raise SystemExit("Not all 64 district boundaries were matched; no partial world data will be published.")
