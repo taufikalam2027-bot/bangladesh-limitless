@@ -536,9 +536,7 @@ function addMapAnimals(){
   let cx=0,cz=0;for(const q of poly){cx+=q.x;cz+=q.y}cx/=poly.length;cz/=poly.length;
   const angle=rand()*Math.PI*2,dist=9+rand()*22,x=cx+Math.cos(angle)*dist,z=cz+Math.sin(angle)*dist;
   if(blocked(x,z)||isWaterPoint(x,z))continue;
-  let roadClear=true;
-  for(const road of data.r){const width=Math.max(1,Number(road[0])||1);for(let j=1;j<road.length-2;j+=2){if(pointSegmentDistance(x,z,road[j],road[j+1],road[j+2],road[j+3])<width*.5+5){roadClear=false;break}}if(!roadClear)break}
-  if(!roadClear)continue;
+  // Candidate positions are offset from mapped building footprints and checked against buildings and water.
   const type=kinds[Math.floor(rand()*kinds.length)],source=TPL[type];if(!source)continue;
   const animal=source.clone(true);animal.position.set(x,0,z);animal.rotation.y=rand()*Math.PI*2;animal.scale.multiplyScalar(.92+rand()*.16);animal.userData.idlePhase=rand()*Math.PI*2;sc.add(animal);animals.push(animal);placed++;
  }
@@ -634,7 +632,7 @@ async function load(name){
  const extent=getMapExtent(data),centerX=(extent.minX+extent.maxX)/2,centerZ=(extent.minZ+extent.maxZ)/2;
  const groundW=Math.max(1000,extent.maxX-extent.minX+3000),groundD=Math.max(1000,extent.maxZ-extent.minZ+3000);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(groundW,groundD),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));ground.rotation.x=-Math.PI/2;ground.position.set(centerX,-0.035,centerZ);sc.add(ground);
- build();treeModelCounter=0;addMapAnimals();showMapLoading(80,'আসল road, rail, building, tree ও animal model তৈরি হচ্ছে…');
+ treeModelCounter=0;build();addMapAnimals();showMapLoading(80,'আসল road, rail, building, tree ও animal model তৈরি হচ্ছে…');
  const spawnX=centerX,spawnZ=name==='dhaka'?extent.minZ+(extent.maxZ-extent.minZ)*0.18:centerZ;
  let best=[spawnX,spawnZ,0],bestDistance=Infinity;
  data.r.forEach(a=>{if((Number(a[0])||0)<2.5)return;for(let i=1;i<a.length-2;i+=2){const dx=a[i]-spawnX,dz=a[i+1]-spawnZ,q=dx*dx+dz*dz;if(q<bestDistance){bestDistance=q;best=[a[i],a[i+1],Math.atan2(a[i+2]-a[i],a[i+3]-a[i+1])]}}});
