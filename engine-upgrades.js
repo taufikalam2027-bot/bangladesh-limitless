@@ -527,9 +527,11 @@ function installEngineUpgrades() {
       let length = 0;
       for (let i = 1; i < points.length; i++) length += points[i].distanceTo(points[i - 1]);
       const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, 0, p.y)), false, "centripetal", 0.45);
-      const samples = curve.getPoints(Math.max(points.length * 5, Math.min(1200, Math.ceil(length / 24))));
+      // Use the mapped track geometry at fine intervals so the rails and sleepers follow every curve.
+      const samples = curve.getPoints(Math.max(points.length * 2, Math.min(16000, Math.ceil(length / 2.1))));
       for (let i = 1; i < samples.length; i++) {
         const a = samples[i - 1], b = samples[i];
+        if (Math.hypot(b.x - a.x, b.z - a.z) < 0.18) continue;
         addToBucket(kushtiaRailCells, chunkKey((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), {
           a: new THREE.Vector2(a.x, a.z), b: new THREE.Vector2(b.x, b.z)
         });
@@ -664,16 +666,80 @@ function installEngineUpgrades() {
     const processedHere = new Set();
     for (const seg of segments) {
       line([seg.a, seg.b], seg.width, 0.1, seg.width < 3 ? "#9a8a6a" : "#4a4b50", true);
+
+      // Width comes from the map. Narrow roads stay single-lane; wider roads get lane/edge markings.
+      const dx = seg.b.x - seg.a.x, dz = seg.b.y - seg.a.y;
+      const length = Math.hypot(dx, dz);
+      if (length > 0.3 && seg.width >= 5.8) {
+        const nx = -dz / length, nz = dx / length;
+        const laneCount = seg.width >= 10.2 ? 3 : 2;
+        const edgeWidth = Math.max(0.08, Math.min(0.16, seg.width * 0.018));
+        for (const side of [-1, 1]) {
+          const off = side * (seg.width * 0.5 - 0.28);
+          const a = new THREE.Vector2(seg.a.x + nx * off, seg.a.y + nz * off);
+          const b = new THREE.Vector2(seg.b.x + nx * off, seg.b.y + nz * off);
+          line([a, b], edgeWidth, 0.19, "#e7e4d7");
+        }
+        for (let lane = 1; lane < laneCount; lane++) {
+          const off = (lane / laneCount - 0.5) * seg.width;
+          const dash = Math.min(8, length * 0.48), gap = Math.min(5, length * 0.28);
+          for (let at = 0; at < length - 0.2; at += dash + gap) {
+            const end = Math.min(length, at + dash);
+            const a = new THREE.Vector2(seg.a.x + dx * at / length + nx * off, seg.a.y + dz * at / length + nz * off);
+            const b = new THREE.Vector2(seg.a.x + dx * end / length + nx * off, seg.a.y + dz * end / length + nz * off);
+            if (a.distanceTo(b) > 0.2) line([a, b], 0.12, 0.205, "#e6c65a");
+          }
+        }
+      }
+
       if (!processedHere.has(seg.roadId) && !kushtiaRoadsProcessed.has(seg.roadId)) {
         processedHere.add(seg.roadId);
         kushtiaRoadsProcessed.add(seg.roadId);
         makeRoadBridge(data.r[seg.roadId]);
       }
     }
+
     const rails = kushtiaRailCells.get(key) || [];
-    for (const seg of rails) {
-      line([seg.a, seg.b], 4, 0.14, "#5a4a3a");
-      line([seg.a, seg.b], 1.6, 0.16, "#aaaaaa");
+    if (rails.length) {
+      const cell = key.split(",").map(Number);
+      const targetTile = tile((cell[0] + 0.5) * S, (cell[1] + 0.5) * S);
+      const group = new THREE.Group();
+      const unit = new THREE.BoxGeometry(1, 1, 1);
+      const ballastMaterial = new THREE.MeshLambertMaterial({ color: 0x696b68 });
+      const sleeperMaterial = new THREE.MeshLambertMaterial({ color: 0x514032 });
+      const steelMaterial = new THREE.MeshLambertMaterial({ color: 0x9ba1a4, metalness: 0.55, roughness: 0.42 });
+      const ballast = new THREE.InstancedMesh(unit, ballastMaterial, rails.length);
+      const sleepers = new THREE.InstancedMesh(unit, sleeperMaterial, rails.length);
+      const railA = new THREE.InstancedMesh(unit, steelMaterial, rails.length);
+      const railB = new THREE.InstancedMesh(unit, steelMaterial, rails.length);
+      const dummy = new THREE.Object3D();
+      let count = 0;
+      for (const seg of rails) {
+        const dx = seg.b.x - seg.a.x, dz = seg.b.y - seg.a.y;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.18) continue;
+        const yaw = Math.atan2(dx, dz), cx = (seg.a.x + seg.b.x) * 0.5, cz = (seg.a.y + seg.b.y) * 0.5;
+        const nx = Math.cos(yaw), nz = -Math.sin(yaw);
+        dummy.position.set(cx, 0.06, cz); dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(3.05, 0.13, len + 0.18); dummy.updateMatrix(); ballast.setMatrixAt(count, dummy.matrix);
+        dummy.position.set(cx, 0.19, cz); dummy.scale.set(2.65, 0.18, Math.min(0.34, len + 0.06)); dummy.updateMatrix(); sleepers.setMatrixAt(count, dummy.matrix);
+        dummy.position.set(cx + nx * 0.78, 0.34, cz + nz * 0.78); dummy.scale.set(0.14, 0.22, len + 0.16); dummy.updateMatrix(); railA.setMatrixAt(count, dummy.matrix);
+        dummy.position.set(cx - nx * 0.78, 0.34, cz - nz * 0.78); dummy.scale.set(0.14, 0.22, len + 0.16); dummy.updateMatrix(); railB.setMatrixAt(count, dummy.matrix);
+        count++;
+      }
+      for (const mesh of [ballast, sleepers, railA, railB]) {
+        mesh.count = count;
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+      if (count) {
+        sc.add(group);
+        targetTile.objs.push(group);
+      } else {
+        unit.dispose(); ballastMaterial.dispose(); sleeperMaterial.dispose(); steelMaterial.dispose();
+      }
     }
   }
 
