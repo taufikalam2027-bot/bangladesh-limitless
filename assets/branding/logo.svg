@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img" aria-labelledby="title desc">
+<title id="title">Bangladesh Rank One</title><desc id="desc">R1 esports emblem in Bangladesh flag colors.</desc>
+<defs>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0a3"/><stop offset=".35" stop-color="#f8c32d"/><stop offset="1" stop-color="#9c5a00"/></linearGradient>
+ <linearGradient id="silver" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#c8d0d6"/><stop offset="1" stop-color="#65717d"/></linearGradient>
+ <linearGradient id="green" x2="0" y2="1"><stop stop-color="#0b6d3d"/><stop offset="1" stop-color="#042b1a"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="12"/><feOffset dy="12"/><feComponentTransfer><feFuncA type="linear" slope=".7"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1000" height="1000" rx="90" fill="#050807"/>
+<path d="M500 48 590 95 680 100 735 160 810 185 790 255 835 315 800 390 835 455 785 520 800 600 730 650 700 720 620 760 500 805 380 760 300 720 270 650 200 600 215 520 165 455 200 390 165 315 210 255 190 185 265 160 320 100 410 95Z" fill="url(#green)" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
+<circle cx="500" cy="340" r="76" fill="#e51b2b"/>
+<g filter="url(#shadow)">
+ <path d="M160 420 420 420 470 485 350 485 310 535 460 535 400 615 250 615 210 680 130 680 245 520Z" fill="#087a43" stroke="#f2c23b" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M245 420H510Q590 420 590 495Q590 560 530 585L610 690H475L400 590H350L320 690H195L275 470Q285 420 345 420Z" fill="url(#silver)" stroke="#101417" stroke-width="18" stroke-linejoin="round"/>
+ <path d="M620 420 810 350 770 690 635 690 680 495 605 520Z" fill="url(#gold)" stroke="#111" stroke-width="18" stroke-linejoin="round"/>
+ <path d="M105 725H895L850 865H150Z" fill="#06180f" stroke="url(#gold)" stroke-width="12"/>
+ <text x="500" y="790" fill="url(#silver)" font-family="Arial,sans-serif" font-size="66" font-weight="900" text-anchor="middle" letter-spacing="4">BANGLADESH</text>
+ <text x="500" y="858" fill="url(#gold)" font-family="Arial,sans-serif" font-size="82" font-weight="900" text-anchor="middle" letter-spacing="5">RANK ONE</text>
+</g>
+<path d="M210 905H430M570 905H790" stroke="#0a9b50" stroke-width="12" stroke-linecap="round"/>
+<path d="M210 930H430M570 930H790" stroke="#e51b2b" stroke-width="10" stroke-linecap="round"/>
+<path d="m500 885 17 28 32 5-23 22 5 32-31-15-29 15 5-32-23-22 32-5Z" fill="url(#gold)"/>
+</svg>
