@@ -532,7 +532,7 @@ function addMapAnimals(centerX,centerZ){
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  // Only choose mapped building yards in the streamed area around the player.
  const nearby=[];
- const radius=currentMap==='dhaka'?1550:1150;
+ const radius=520;
  for(const raw of data.b){
   const poly=pts(raw,1);if(poly.length<3)continue;
   let cx=0,cz=0;for(const q of poly){cx+=q.x;cz+=q.y}cx/=poly.length;cz/=poly.length;
