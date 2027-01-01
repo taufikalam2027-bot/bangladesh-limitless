@@ -110,7 +110,7 @@ function setupHero(sc0){sc0.updateMatrixWorld(true);const at=n=>sc0.getObjectByN
  [['LeftUpLeg',.55,0],['RightUpLeg',-.55,0],['LeftLeg',.35,1],['RightLeg',-.35,1],['LeftArm',-.4,0],['RightArm',.4,0]].forEach(([n,a,knee])=>{const b=at(n),p=b.parent.getWorldQuaternion(new THREE.Quaternion());bones.push({b,a,knee,p,inv:p.clone().invert(),rest:b.quaternion.clone()})})}
 const AX=new THREE.Vector3(1,0,0),Q=new THREE.Quaternion();
 function walkHero(ph,on){bones.forEach(o=>{const v=on?Math.sin(ph):0;Q.setFromAxisAngle(AX,o.knee?Math.max(0,v*o.a/Math.abs(o.a))*.8:-v*o.a);o.b.quaternion.copy(o.inv).multiply(Q).multiply(o.p).multiply(o.rest)})}
-let npc=[],people=[],boats=[],structures=[],bridgeRoutes=[],train=null,rail=null,wk=0,T=0;
+let npc=[],people=[],boats=[],animals=[],structures=[],bridgeRoutes=[],train=null,rail=null,wk=0,T=0,treeModelCounter=0;
 function path(a){const p=pts(a),len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+p[i].distanceTo(p[i-1]));return{p,len,L:len[len.length-1]}}
 function at(q,s){let i=1;while(i<q.p.length-1&&q.len[i]<s)i++;const a=q.p[i-1],b=q.p[i],k=Math.max(0,Math.min(1,(s-q.len[i-1])/(q.len[i]-q.len[i-1]||1)));return{x:a.x+(b.x-a.x)*k,z:a.y+(b.y-a.y)*k,h:Math.atan2(b.x-a.x,b.y-a.y)}}
 function chain(list){
@@ -137,9 +137,9 @@ function chain(list){
  routes.sort((a,b)=>length(b)-length(a));
  return routes[0]||[];
 }
-function actors(x,z){people=[];npc=[];const near=data.r.filter(a=>a[0]>=5).map(a=>({w:a[0],...path(a.slice(1))})).filter(q=>q.L>60).sort((a,b)=>Math.hypot(a.p[0].x-x,a.p[0].y-z)-Math.hypot(b.p[0].x-x,b.p[0].y-z));
+function actors(x,z){people=[];npc=[];animals=[];const near=data.r.filter(a=>a[0]>=5).map(a=>({w:a[0],...path(a.slice(1))})).filter(q=>q.L>60).sort((a,b)=>Math.hypot(a.p[0].x-x,a.p[0].y-z)-Math.hypot(b.p[0].x-x,b.p[0].y-z));
  near.slice(0,13).forEach((q,i)=>{const v=vehicle(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','police','bus','truck','golden_bus','red_passenger_bus','royal_express_bus'][i]);v.q=q;v.s=Math.min(q.L/2,15+i*3);v.dir=1;sc.add(v);npc.push(v);drive(v,0)});
- rail=null;train=null;if(data.t.length){rail=path(chain(data.t));train=[...Array(6)].map((_,i)=>{const c=TPL[i?'coach':'loco'].clone();sc.add(c);return c})}}
+ rail=null;train=null;if(data.t.length){rail=path(chain(data.t));const metro=currentMap==='dhaka'&&TPL.metro_rail;train=metro?[metro.clone()]:[...Array(6)].map((_,i)=>TPL[i?'coach':'loco'].clone());train.forEach(c=>sc.add(c))}}
 function drive(v,dt){if(v.free)return;const q=v.q,p=at(q,v.s),h=v.dir>0?p.h:p.h+Math.PI,fx=Math.sin(h),fz=Math.cos(h),o=q.w/4;
  const ahead=(t,l,w)=>{const dx=t.x-v.position.x,dz=t.z-v.position.z,a=dx*fx+dz*fz;return a>0&&a<v.L/2+l&&Math.abs(dx*fz-dz*fx)<v.W/2+w};
  const stop=(!driving&&ahead(me.position,5,.8))||npc.some(u=>u!=v&&Math.cos(u.rotation.y-h)>.5&&ahead(u.position,u.L/2+2,.2));
@@ -513,7 +513,35 @@ function addTreeInstances(t){
  }
  trunk.instanceMatrix.needsUpdate=true;crown.instanceMatrix.needsUpdate=true;
  if(crown.instanceColor)crown.instanceColor.needsUpdate=true;
- root.add(trunk,crown);t.treeGroup=root;sc.add(root)
+ root.add(trunk,crown);
+ // Use the supplied GLB tree assets for a visible share of the mapped vegetation.
+ if(TPL.banyan&&TPL.palm&&treeModelCounter<280){
+  for(let i=0;i<items.length&&treeModelCounter<280;i++){
+   if((treeModelCounter+i)%5!==0)continue;
+   const q=items[i],source=treeModelCounter%3===0?TPL.palm:TPL.banyan,model=source.clone(true);
+   model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+   if(!size.y)continue;const scale=q.h/size.y;model.scale.setScalar(scale);model.position.set(q.x-center.x*scale,-bounds.min.y*scale,q.z-center.z*scale);model.rotation.y=(treeModelCounter%11)*.47;root.add(model);treeModelCounter++;
+  }
+ }
+ t.treeGroup=root;sc.add(root)
+}
+function addMapAnimals(){
+ if(!data||!data.b||!data.b.length)return;
+ const kinds=['cow','goat','cow','goat','bull'],limit=currentMap==='dhaka'?14:36;
+ let seed=((data.b.length*1103515245)^(data.r.length*12345)^0x51a73)>>>0;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ let placed=0,attempts=0;
+ while(placed<limit&&attempts<limit*18){attempts++;
+  const raw=data.b[Math.floor(rand()*data.b.length)],poly=pts(raw,1);if(poly.length<3)continue;
+  let cx=0,cz=0;for(const q of poly){cx+=q.x;cz+=q.y}cx/=poly.length;cz/=poly.length;
+  const angle=rand()*Math.PI*2,dist=9+rand()*22,x=cx+Math.cos(angle)*dist,z=cz+Math.sin(angle)*dist;
+  if(blocked(x,z)||isWaterPoint(x,z))continue;
+  let roadClear=true;
+  for(const road of data.r){const width=Math.max(1,Number(road[0])||1);for(let j=1;j<road.length-2;j+=2){if(pointSegmentDistance(x,z,road[j],road[j+1],road[j+2],road[j+3])<width*.5+5){roadClear=false;break}}if(!roadClear)break}
+  if(!roadClear)continue;
+  const type=kinds[Math.floor(rand()*kinds.length)],source=TPL[type];if(!source)continue;
+  const animal=source.clone(true);animal.position.set(x,0,z);animal.rotation.y=rand()*Math.PI*2;animal.scale.multiplyScalar(.92+rand()*.16);animal.userData.idlePhase=rand()*Math.PI*2;sc.add(animal);animals.push(animal);placed++;
+ }
 }
 function build(){
  data.w.forEach(a=>flat(pts(a),.05,currentMap==='dhaka-west'||currentMap==='lalbagh'?'#557985':'#3b8fc0'));
@@ -526,8 +554,8 @@ function build(){
   const p=pts(a,1);if(p.length<3)return;
   if(buildingOnRoad(p)){removedBuildings++;return}
   const xs=p.map(q=>q.x),zs=p.map(q=>q.y),w=Math.max(...xs)-Math.min(...xs),d=Math.max(...zs)-Math.min(...zs),cx0=(Math.min(...xs)+Math.max(...xs))/2,cz0=(Math.min(...zs)+Math.max(...zs))/2,t=tile(p[0].x,p[0].y),models=['colorful_house','modern_house','apartment_building'];
-  const urban=currentMap==='dhaka-west'||currentMap==='lalbagh',modelRate=currentMap==='dhaka-west'?12:currentMap==='lalbagh'?10:currentMap==='meherpur'?180:90;
-  if(w*d>=35&&w*d<=500&&w>=4&&d>=4&&i%modelRate===0){const name=models[Math.floor(i/modelRate)%models.length],model=TPL[name];if(model){const house=putHouse(model,p,w,d);if(house){sc.add(house);t.objs.push(house);indexBuilding(p);return}}}
+  const urban=currentMap==='dhaka'||currentMap==='dhaka-west'||currentMap==='lalbagh',modelRate=currentMap==='dhaka'?8:currentMap==='dhaka-west'?8:currentMap==='lalbagh'?8:currentMap==='meherpur'?36:18;
+  if(w*d>=35&&w*d<=1800&&w>=4&&d>=4&&i%modelRate===0){const name=models[Math.floor(i/modelRate)%models.length],model=TPL[name];if(model){const house=putHouse(model,p,w,d);if(house){sc.add(house);t.objs.push(house);indexBuilding(p);return}}}
   const levels=currentMap==='dhaka-west'?2+(i*17%5):currentMap==='lalbagh'?2+(i*13%4):1+(i*7%3==0?1:0);
   const h=urban?3.15*levels:3.2*(a[0]||levels),palette=urban?['#d5c2a5','#b8a28c','#c8c1ac','#dfc9ad','#aab5b2','#c4a18c']:['#e9d8b4','#d98c6a','#9fc7b5','#f0e6e0','#b8c4dd','#c9a27e'],c=palette[i%palette.length];
   p.forEach((q,j)=>{const nn=p[(j+1)%p.length];quad(t,[q.x,0,q.y],[nn.x,0,nn.y],[nn.x,h,nn.y],[q.x,h,q.y],c)});
@@ -606,9 +634,10 @@ async function load(name){
  const extent=getMapExtent(data),centerX=(extent.minX+extent.maxX)/2,centerZ=(extent.minZ+extent.maxZ)/2;
  const groundW=Math.max(1000,extent.maxX-extent.minX+3000),groundD=Math.max(1000,extent.maxZ-extent.minZ+3000);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(groundW,groundD),new THREE.MeshLambertMaterial({color:'#5c9a4c'}));ground.rotation.x=-Math.PI/2;ground.position.set(centerX,-0.035,centerZ);sc.add(ground);
- build();showMapLoading(80,'আসল road, rail, building ও river geometry তৈরি হচ্ছে…');
- let best=[centerX,centerZ,0],bestDistance=Infinity;
- data.r.forEach(a=>{if((Number(a[0])||0)<2.5)return;for(let i=1;i<a.length-2;i+=2){const dx=a[i]-centerX,dz=a[i+1]-centerZ,q=dx*dx+dz*dz;if(q<bestDistance){bestDistance=q;best=[a[i],a[i+1],Math.atan2(a[i+2]-a[i],a[i+3]-a[i+1])]}}});
+ build();treeModelCounter=0;addMapAnimals();showMapLoading(80,'আসল road, rail, building, tree ও animal model তৈরি হচ্ছে…');
+ const spawnX=centerX,spawnZ=name==='dhaka'?extent.minZ+(extent.maxZ-extent.minZ)*0.18:centerZ;
+ let best=[spawnX,spawnZ,0],bestDistance=Infinity;
+ data.r.forEach(a=>{if((Number(a[0])||0)<2.5)return;for(let i=1;i<a.length-2;i+=2){const dx=a[i]-spawnX,dz=a[i+1]-spawnZ,q=dx*dx+dz*dz;if(q<bestDistance){bestDistance=q;best=[a[i],a[i+1],Math.atan2(a[i+2]-a[i],a[i+3]-a[i+1])]}}});
  me=hero;sc.add(me);me.visible=true;[me.position.x,me.position.z,yaw]=best;me.position.y=0;driving=null;actors(best[0],best[1]);const boatCount=addMapBoats();spd=0;ready=true;showMapLoading(96,'ট্রেন, নৌকা ও চলাচলের ব্যবস্থা প্রস্তুত হচ্ছে…');
  const roadLines=(data.r.length||0)+(data.l.length||0),stationList=data.stations||data.railway_stations||data.station_points||[],stationCount=Array.isArray(stationList)?stationList.length:0,railText=data.t.length?('রেললাইন আছে • station points '+stationCount):'রেললাইন নেই';
  $('msg').textContent=MAP_LABELS[name]+' • Road '+(data.r.length||0)+' • Rail paths '+(data.t.length||0)+' • Buildings '+(data.b.length||0).toLocaleString('bn-BD')+' • Rivers '+(data.w.length||0)+' • Bridges '+bridgeCount+' • stations '+stationCount;
@@ -630,7 +659,7 @@ if(wheel){
 const kk=e=>km[e.key]||e.code.replace('Key','').toLowerCase();onkeydown=e=>{const k=kk(e);if(!e.repeat)press(k);K[k]=1;if(km[e.key])e.preventDefault()};onkeyup=e=>K[kk(e)]=0;
 document.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>{press(k);K[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>K[k]=0});
 const requestedMap=new URLSearchParams(location.search).get('map');
-const startingMap=AVAILABLE_MAPS.has(requestedMap)?requestedMap:'meherpur';
+const startingMap=AVAILABLE_MAPS.has(requestedMap)?requestedMap:'dhaka';
 $('sel').value=startingMap;
 $('sel').onchange=e=>{const name=e.target.value;e.target.blur();if(AVAILABLE_MAPS.has(name)){showMapLoading(3,MAP_LABELS[name]+' ম্যাপ লোড হচ্ছে…');load(name)}};
 const mc=$('mini').getContext('2d');
@@ -672,6 +701,6 @@ window.BanglaWorldStream.mapTiles(p);window.BanglaWorldStream.update(dt,p);
  structures.forEach(o=>{if(o.group)o.group.visible=Math.hypot(o.x-p.x,o.z-p.z)<650});
  const b=driving?driving.L+8:6;cam.position.set(p.x-Math.sin(yaw)*b,p.y+(driving?6:4),p.z-Math.cos(yaw)*b);cam.lookAt(p.x,p.y+1.5,p.z);if(!(n++%6))mini(p);R.render(sc,cam)})();
 installEngineUpgrades();
-$('msg').textContent='মডেল লোড হচ্ছে…';{const L=new THREE.GLTFLoader,modelNames=['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','hero','colorful_house','modern_house','apartment_building'];let modelLoaded=0;showMapLoading(0,'৩ডি মডেল প্রস্তুত হচ্ছে…');Promise.all(modelNames.map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
- if(n=='hero')return setupHero(g.scene);if(['colorful_house','modern_house','apartment_building'].includes(n)){TPL[n]=g.scene;return}const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}).catch(e=>{console.error('Required house GLB failed:',n,e);throw e}).finally(()=>{modelLoaded++;showMapLoading(Math.round(modelLoaded/modelNames.length*32),'৩ডি মডেল প্রস্তুত হচ্ছে ('+modelLoaded+'/'+modelNames.length+')')}))).then(()=>load(startingMap)).catch(e=>{ $('msg').textContent='মডেল লোড হয়নি';showMapLoading(100,'মডেল লোড হয়নি: '+String(e.message||e))})}
+$('msg').textContent='মডেল লোড হচ্ছে…';{const L=new THREE.GLTFLoader,modelNames=['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','loco','coach','omar','family','rumi','hero','colorful_house','modern_house','apartment_building','cow','goat','bull','metro_rail','banyan','palm'];let modelLoaded=0;showMapLoading(0,'৩ডি মডেল প্রস্তুত হচ্ছে…');Promise.all(modelNames.map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{g.scene.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal){o.geometry.computeVertexNormals();o.material.flatShading=false;o.material.needsUpdate=true}}});
+ if(n=='hero')return setupHero(g.scene);if(['colorful_house','modern_house','apartment_building','banyan','palm'].includes(n)){TPL[n]=g.scene;return}if(['cow','goat','bull'].includes(n)){TPL[n]=fit(g.scene,0,n==='goat'?1.2:1.55,true);return}if(n==='metro_rail'){TPL[n]=fit(g.scene,0,28);return}const s=SPEC[n];TPL[n]=s?fit(g.scene,s[0],s[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)}).catch(e=>{console.error('Required house GLB failed:',n,e);throw e}).finally(()=>{modelLoaded++;showMapLoading(Math.round(modelLoaded/modelNames.length*32),'৩ডি মডেল প্রস্তুত হচ্ছে ('+modelLoaded+'/'+modelNames.length+')')}))).then(()=>load(startingMap)).catch(e=>{ $('msg').textContent='মডেল লোড হয়নি';showMapLoading(100,'মডেল লোড হয়নি: '+String(e.message||e))})}
 </script></body></html>
