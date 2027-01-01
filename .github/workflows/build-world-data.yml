@@ -1,0 +1,56 @@
+name: Build tagged 64-district world data
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_world_data.py"
+      - ".github/workflows/build-world-data.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-tagged-world-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download public Bangladesh OpenStreetMap extract
+        run: |
+          curl --fail --location --retry 4 --retry-delay 5 \
+            https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf \
+            --output /tmp/bangladesh-latest.osm.pbf
+
+      - name: Install OSM geometry tools
+        run: python -m pip install --upgrade osmium shapely
+
+      - name: Build the enriched 64-district files
+        run: |
+          python scripts/build_world_data.py \
+            --pbf /tmp/bangladesh-latest.osm.pbf \
+            --out world
+
+      - name: Commit generated district data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add world/
+          if git diff --cached --quiet; then
+            echo "No generated world-data changes."
+          else
+            git commit -m "Generate tagged georeferenced data for 64 districts"
+            git push
+          fi
