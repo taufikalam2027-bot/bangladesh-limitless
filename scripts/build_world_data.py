@@ -115,7 +115,7 @@ class Boundaries(osmium.SimpleHandler):
         super().__init__(); self.factory=osmium.geom.WKBFactory(); self.items={}
     def area(self,a):
         t=tags_of(a)
-        if a.from_way() or t.get("boundary")!="administrative" or t.get("admin_level")!="5": return
+        if a.from_way() or t.get("boundary")!="administrative" or t.get("admin_level")!="4": return
         slug=None
         for name in (t.get("name:en"),t.get("name"),t.get("official_name:en")):
             key=re.sub(r"[^a-z0-9]","",unicodedata.normalize("NFKD",name or "").encode("ascii","ignore").decode().lower())
