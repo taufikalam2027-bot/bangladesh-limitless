@@ -704,6 +704,7 @@ function installEngineUpgrades() {
       const cell = key.split(",").map(Number);
       const targetTile = tile((cell[0] + 0.5) * S, (cell[1] + 0.5) * S);
       const group = new THREE.Group();
+      group.userData.__railTrackChunk = true;
       const unit = new THREE.BoxGeometry(1, 1, 1);
       const ballastMaterial = new THREE.MeshLambertMaterial({ color: 0x696b68 });
       const sleeperMaterial = new THREE.MeshLambertMaterial({ color: 0x514032 });
@@ -790,7 +791,19 @@ function installEngineUpgrades() {
       if (t.m && t.m.parent) t.m.parent.remove(t.m);
       if (t.m && t.m.geometry) t.m.geometry.dispose();
       if (t.treeGroup && t.treeGroup.parent) t.treeGroup.parent.remove(t.treeGroup);
-      t.objs.forEach(o => { if (o.parent) o.parent.remove(o); });
+      t.objs.forEach(o => {
+        if (o.userData && o.userData.__railTrackChunk) {
+          const geometries = new Set(), materials = new Set();
+          o.traverse(node => {
+            if (node.geometry) geometries.add(node.geometry);
+            const list = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+            list.forEach(material => materials.add(material));
+          });
+          geometries.forEach(geometry => geometry.dispose());
+          materials.forEach(material => material.dispose());
+        }
+        if (o.parent) o.parent.remove(o);
+      });
       delete tiles[key];
     }
     kushtiaGeneratedChunks.delete(key);
