@@ -853,30 +853,9 @@ function installEngineUpgrades() {
     data.l.forEach(raw => line(pts(raw), 8, 0.04, "#3b8fc0"));
     buildKushtiaIndexes();
 
-    let best = null, bestDistance = Infinity;
-    for (const road of data.r) {
-      if (road[0] < 3) continue;
-      for (let i = 1; i < road.length - 2; i += 2) {
-        const distance = road[i] * road[i] + road[i + 1] * road[i + 1];
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          best = [road[i], road[i + 1]];
-        }
-      }
-    }
-    const sx = best ? best[0] : 0, sz = best ? best[1] : 0;
-    const ix = Math.floor(sx / S), iz = Math.floor(sz / S);
-
-    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
-      buildKushtiaRoadCell((ix + dx) + "," + (iz + dz));
-    }
-    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
-      buildKushtiaBuildingCell((ix + dx) + "," + (iz + dz));
-    }
-    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
-      scatterKushtiaTrees(ix + dx, iz + dz);
-    }
-
+    // Do not build around local coordinate (0,0): each district has its own
+    // projected coordinate space. update() streams only the cells around the
+    // player's actual spawn point, preventing stray buildings/trees elsewhere.
     if (currentMap === "dhaka-west" || currentMap === "lalbagh") addDhakaStreetDetails();
     ghatCount = addRiverAccess();
   }
