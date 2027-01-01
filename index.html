@@ -357,5 +357,5 @@ document.fonts.load('700 46px "Hind Siliguri"','ঢাকা').catch(()=>{}).the
  if(n=='hero')return setupHero(g.scene);
  if(HOUSE_MODELS.includes(n)){TPL[n]=g.scene;return}
  const spec=SPEC[n];TPL[n]=spec?fit(g.scene,spec[0],spec[1]):n=='loco'?fit(g.scene,0,16):n=='coach'?fit(g.scene,0,18):fit(g.scene,0,1.75,true)
- }).catch(e=>{if(HOUSE_MODELS.includes(n)){console.warn('Optional building model failed:',n,e);return}throw e}).finally(()=>{loaded++;updateLoading()})))}).then(()=>{loadingStatus.textContent='গেম শুরু হচ্ছে…';setTimeout(()=>{document.getElementById('loading-screen').classList.add('loaded')},350);spawn();go(D.find(d=>d.n==='মেহেরপুর')||D[0]);loop()}).catch(e=>{loadingStatus.textContent='মডেল লোড হয়নি: '+String(e.message||e);loadingPercent.textContent='ত্রুটি';});
+ }).catch(e=>{console.error('Required house GLB failed:',n,e);throw e}).finally(()=>{loaded++;updateLoading()})))}).then(()=>{loadingStatus.textContent='গেম শুরু হচ্ছে…';setTimeout(()=>{document.getElementById('loading-screen').classList.add('loaded')},350);spawn();go(D.find(d=>d.n==='মেহেরপুর')||D[0]);loop()}).catch(e=>{loadingStatus.textContent='মডেল লোড হয়নি: '+String(e.message||e);loadingPercent.textContent='ত্রুটি';});
 </script></body></html>
