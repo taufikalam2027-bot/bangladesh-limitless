@@ -198,22 +198,36 @@ function makeRoadBridge(road){
   const elevationSamples=samples.map(q=>({...q,y:deckY(q.d)}));bridgeRoutes.push({samples:elevationSamples,width});
   const unitBox=new THREE.BoxGeometry(1,1,1),deck=new THREE.InstancedMesh(unitBox,deckMat,steps),
    walls=new THREE.InstancedMesh(unitBox,sideMat,steps*2),rails=new THREE.InstancedMesh(unitBox,railMat,steps*4),
+   girders=new THREE.InstancedMesh(unitBox,pierMat,steps*2),
+   crossBeams=new THREE.InstancedMesh(unitBox,pierMat,Math.ceil(steps/3)),
+   edgeMaterial=new THREE.MeshLambertMaterial({color:0xe7e4d7}),
+   centerMaterial=new THREE.MeshLambertMaterial({color:0xe6c65a}),
+   edgeMarks=new THREE.InstancedMesh(unitBox,edgeMaterial,steps*2),
+   centerMarks=new THREE.InstancedMesh(unitBox,centerMaterial,Math.ceil(steps/2)),
    dummy=new THREE.Object3D();
   const place=(mesh,index,w,h,l,x,y,z,yaw)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,l);dummy.rotation.set(0,yaw,0);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix)};
-  let wi=0,ri=0;
+  let wi=0,ri=0,gi=0,ci=0,ei=0,mi=0;
   for(let j=1;j<samples.length;j++){
    const a=samples[j-1],b=samples[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz),cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,top=(deckY(a.d)+deckY(b.d))/2;
    place(deck,j-1,width,.82,len+.45,cx,top-.41,cz,yaw);
-   const nx=Math.cos(yaw),nz=-Math.sin(yaw),off=width/2-.2;
+   const nx=Math.cos(yaw),nz=-Math.sin(yaw),guardOff=width/2-.2,girderOff=width*.27;
    for(const side of [-1,1]){
-    const rx=cx+nx*off*side,rz=cz+nz*off*side;
-    place(walls,wi,.16,.92,.22,rx,top+.46,rz,yaw);wi++;
-    place(rails,ri,.10,.12,len+.4,rx,top+.86,rz,yaw);ri++;
-    place(rails,ri,.10,.10,len+.4,rx,top+.43,rz,yaw);ri++;
+    const rx=cx+nx*guardOff*side,rz=cz+nz*guardOff*side;
+    place(walls,wi,.18,.95,.22,rx,top+.48,rz,yaw);wi++;
+    place(rails,ri,.11,.13,len+.4,rx,top+.91,rz,yaw);ri++;
+    place(rails,ri,.11,.11,len+.4,rx,top+.48,rz,yaw);ri++;
+    const gx=cx+nx*girderOff*side,gz=cz+nz*girderOff*side;
+    place(girders,gi,.48,.72,len+.28,gx,top-.98,gz,yaw);gi++;
+    if(road[0]>=5.8){
+     const ex=cx+nx*(width/2-.55)*side,ez=cz+nz*(width/2-.55)*side;
+     place(edgeMarks,ei,.13,.035,len+.15,ex,top+.025,ez,yaw);ei++;
+    }
    }
+   if(j%3===0){place(crossBeams,ci,width*.88,.28,.55,cx,top-1.02,cz,yaw);ci++}
+   if(road[0]>=5.8&&j%2===0){place(centerMarks,mi,.14,.035,Math.max(.7,len*.58),cx,top+.028,cz,yaw);mi++}
   }
-  deck.instanceMatrix.needsUpdate=true;walls.instanceMatrix.needsUpdate=true;rails.instanceMatrix.needsUpdate=true;
-  g.add(deck,walls,rails);
+  for(const mesh of [deck,walls,rails,girders,crossBeams,edgeMarks,centerMarks])mesh.instanceMatrix.needsUpdate=true;
+  for(const mesh of [deck,walls,rails,girders,crossBeams,edgeMarks,centerMarks])g.add(mesh);
   const pierPositions=waterSpan>95?[.2,.5,.8]:[.5],pierCount=pierPositions.length*2,
    columns=new THREE.InstancedMesh(unitBox,pierMat,pierCount),caps=new THREE.InstancedMesh(unitBox,pierMat,pierCount);
   let pi=0;
