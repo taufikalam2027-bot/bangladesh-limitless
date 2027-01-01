@@ -226,6 +226,7 @@ function makeRoadBridge(road){
    if(j%3===0){place(crossBeams,ci,width*.88,.28,.55,cx,top-1.02,cz,yaw);ci++}
    if(road[0]>=5.8&&j%2===0){place(centerMarks,mi,.14,.035,Math.max(.7,len*.58),cx,top+.028,cz,yaw);mi++}
   }
+  walls.count=wi;rails.count=ri;girders.count=gi;crossBeams.count=ci;edgeMarks.count=ei;centerMarks.count=mi;
   for(const mesh of [deck,walls,rails,girders,crossBeams,edgeMarks,centerMarks])mesh.instanceMatrix.needsUpdate=true;
   for(const mesh of [deck,walls,rails,girders,crossBeams,edgeMarks,centerMarks])g.add(mesh);
   const pierPositions=waterSpan>95?[.2,.5,.8]:[.5],pierCount=pierPositions.length*2,
