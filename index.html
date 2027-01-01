@@ -15,6 +15,12 @@ canvas{display:block}
 button{font:700 18px 'Hind Siliguri',sans-serif;color:#fff;background:#c8102e;border:2px solid #fff;border-radius:8px;width:56px;height:50px;touch-action:none}
 #pad,#act{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:5px}
 #pad{left:8px;grid-template-columns:repeat(3,56px)}#act{right:8px}
+#steering-wheel{display:none;position:fixed;right:22px;bottom:92px;width:124px;height:124px;z-index:9500;border:11px solid #273033;border-radius:50%;background:radial-gradient(circle,#626a6b 0 14%,#273033 15% 25%,transparent 26%);box-shadow:0 5px 18px #0009,inset 0 0 0 3px #9ba3a3;touch-action:none;user-select:none;transition:transform .12s ease}
+#steering-wheel:before,#steering-wheel:after{content:"";position:absolute;left:50%;top:50%;background:#273033;transform:translate(-50%,-50%);border-radius:8px}
+#steering-wheel:before{width:9px;height:80%}#steering-wheel:after{width:80%;height:9px}
+#steering-wheel .hub{position:absolute;left:50%;top:50%;width:31px;height:31px;transform:translate(-50%,-50%);border:3px solid #aab1ae;border-radius:50%;background:#30393a;z-index:2}
+body.vehicle-driving #steering-wheel{display:block}
+body.vehicle-driving #pad [data-k="a"],body.vehicle-driving #pad [data-k="d"]{display:none}
 
 #loading-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 30%,#1d684f 0%,#0d3b32 54%,#061b25 100%);color:#fff;transition:opacity .6s ease,visibility .6s ease;overflow:hidden}
 #loading-screen:before{content:"";position:absolute;inset:0;opacity:.17;background-image:radial-gradient(#f0d477 1px,transparent 1px),linear-gradient(35deg,transparent 46%,#e8d28b 47%,transparent 48%);background-size:22px 22px,90px 90px;pointer-events:none}
@@ -50,7 +56,7 @@ button{font:700 18px 'Hind Siliguri',sans-serif;color:#fff;background:#c8102e;bo
 <select id="sel" class="p" aria-label="জেলা বেছে নিন"></select>
 <div id="pad"><i></i><button data-k="w">▲</button><i></i><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
 <a href="real.html" class="p" style="left:8px;top:calc(100px + env(safe-area-inset-top,0px));padding:4px 8px;color:#fff">আসল ম্যাপ</a>
-<div id="act"><button data-k="f">গাড়ি</button></div>
+<div id="act"><button data-k="f">গাড়ি</button></div><div id="steering-wheel" aria-label="গাড়ির স্টিয়ারিং"><span class="hub"></span></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
@@ -66,7 +72,7 @@ const S=1800,P=(la,lo)=>({x:(lo-90.3)*S*.92,z:(23.8-la)*S});
 const D=RAW.split(';').map(r=>{const a=r.trim().split(',');return{n:a[0],...P(+a[1],+a[2]),l:a[3],t:a[4]}});
 const B=[[26.62,88.42],[26.3,88.9],[26.2,89.7],[25.3,89.85],[25.2,90.6],[25.18,92],[24.95,92.5],[24.2,91.95],[23.95,91.35],[23.3,91.2],[23,91.5],[23.7,91.85],[23.72,92.35],[22,92.65],[21.2,92.3],[20.7,92.35],[21.5,91.9],[22.3,91.7],[22.75,91.3],[22.2,90.85],[21.8,90.2],[21.65,89.1],[22.4,88.95],[23.2,88.85],[23.6,88.55],[24.2,88.7],[24.5,88.05],[24.9,88.15],[25.2,88.45],[25.8,88.1]].map(a=>P(...a));
 const inside=(x,z)=>B.reduce((c,a,i)=>{const b=B[(i+1)%B.length];return(a.z>z)!=(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x?!c:c},false);
-const OPEN_DISTRICTS=new Set(['মেহেরপুর','চুয়াডাঙ্গা','কুষ্টিয়া','ঢাকা']);
+const OPEN_DISTRICTS=new Set(D.map(d=>d.n));
 function nearestDistrict(x,z){let best=null,distance=Infinity;for(const d of D){const q=Math.hypot(x-d.x,z-d.z);if(q<distance){distance=q;best=d}}return best}
 let districtLockTimer=0;
 function showDistrictLock(name){
@@ -250,7 +256,14 @@ function drive(v,i,dt){if(v.free)return;let stop=false;const h=v.ns?(v.dir>0?0:M
  if(v.ns&&towns.get(cur)&&towns.get(cur).closed){const gap=((v.dir>0?-57:-39)-v.o)*v.dir-v.L/2;if(gap>-1&&gap<3)stop=true}
  if(!stop){v.o+=v.dir*v.v*dt;if(Math.abs(v.o)>112)v.o=-112*v.dir}
  v.position.set(cur.x+(v.ns?v.dir*3:v.o),0,cur.z+(v.ns?v.o:-v.dir*3));v.rotation.y=h}
-const sel=document.getElementById('sel'),openMaps=document.createElement('optgroup'),lockedMaps=document.createElement('optgroup');openMaps.label='খোলা আসল ম্যাপ';lockedMaps.label='লকড — ম্যাপ ফাইল নেই';[["মেহেরপুর","meherpur"],["চুয়াডাঙ্গা","chuadanga"],["কুষ্টিয়া","kushtia"],["ঢাকা: পশ্চিম","dhaka-west"],["ঢাকা: লালবাগ","lalbagh"]].forEach(([label,key])=>openMaps.appendChild(new Option(label,'map:'+key)));D.filter(d=>!['মেহেরপুর','চুয়াডাঙ্গা','ঢাকা'].includes(d.n)).forEach(d=>{const o=new Option('🔒 '+d.n+' — ম্যাপ নেই','locked');o.disabled=true;lockedMaps.appendChild(o)});sel.replaceChildren(openMaps,lockedMaps);sel.value='map:meherpur';sel.onchange=()=>{const v=sel.value;if(v.startsWith('map:')){const name=v.slice(4);loadingStatus.textContent=name+' ম্যাপ লোড হচ্ছে…';loadingPercent.textContent='লোডিং';loadingBar.style.width='18%';document.getElementById('loading-screen').classList.remove('loaded');setTimeout(()=>location.href='real.html?map='+encodeURIComponent(name),120)}sel.blur()};
+const DISTRICT_MAP_IDS={"ঢাকা":"dhaka","গাজীপুর":"gazipur","নারায়ণগঞ্জ":"narayanganj","নরসিংদী":"narsingdi","মানিকগঞ্জ":"manikganj","মুন্সীগঞ্জ":"munshiganj","কিশোরগঞ্জ":"kishoreganj","টাঙ্গাইল":"tangail","ফরিদপুর":"faridpur","গোপালগঞ্জ":"gopalganj","মাদারীপুর":"madaripur","রাজবাড়ী":"rajbari","শরীয়তপুর":"shariatpur","চট্টগ্রাম":"chattogram","কক্সবাজার":"coxsbazar","কুমিল্লা":"cumilla","ব্রাহ্মণবাড়িয়া":"brahmanbaria","চাঁদপুর":"chandpur","ফেনী":"feni","নোয়াখালী":"noakhali","লক্ষ্মীপুর":"lakshmipur","রাঙামাটি":"rangamati","খাগড়াছড়ি":"khagrachari","বান্দরবান":"bandarban","রাজশাহী":"rajshahi","নাটোর":"natore","নওগাঁ":"naogaon","চাঁপাইনবাবগঞ্জ":"chapainawabganj","পাবনা":"pabna","সিরাজগঞ্জ":"sirajganj","বগুড়া":"bogura","জয়পুরহাট":"joypurhat","খুলনা":"khulna","বাগেরহাট":"bagerhat","সাতক্ষীরা":"satkhira","যশোর":"jashore","ঝিনাইদহ":"jhenaidah","মাগুরা":"magura","নড়াইল":"narail","কুষ্টিয়া":"kushtia","চুয়াডাঙ্গা":"chuadanga","মেহেরপুর":"meherpur","বরিশাল":"barisal","ভোলা":"bhola","পটুয়াখালী":"patuakhali","পিরোজপুর":"pirojpur","ঝালকাঠি":"jhalokathi","বরগুনা":"barguna","সিলেট":"sylhet","মৌলভীবাজার":"moulvibazar","হবিগঞ্জ":"habiganj","সুনামগঞ্জ":"sunamganj","রংপুর":"rangpur","দিনাজপুর":"dinajpur","ঠাকুরগাঁও":"thakurgaon","পঞ্চগড়":"panchagarh","নীলফামারী":"nilphamari","লালমনিরহাট":"lalmonirhat","কুড়িগ্রাম":"kurigram","গাইবান্ধা":"gaibandha","ময়মনসিংহ":"mymensingh","জামালপুর":"jamalpur","শেরপুর":"sherpur","নেত্রকোণা":"netrokona"};
+const sel=document.getElementById('sel'),openMaps=document.createElement('optgroup'),extraMaps=document.createElement('optgroup');
+openMaps.label='৬৪ জেলার আসল map';extraMaps.label='ঢাকার অতিরিক্ত map area';
+D.forEach(d=>{const id=DISTRICT_MAP_IDS[d.n];if(id)openMaps.appendChild(new Option(d.n,'map:'+id))});
+extraMaps.appendChild(new Option('ঢাকা: পশ্চিম (আংশিক)','map:dhaka-west'));
+extraMaps.appendChild(new Option('ঢাকা: লালবাগ (আংশিক)','map:lalbagh'));
+sel.replaceChildren(openMaps,extraMaps);sel.value='map:meherpur';
+sel.onchange=()=>{const v=sel.value;if(v.startsWith('map:')){const name=v.slice(4);loadingStatus.textContent=name+' ম্যাপ লোড হচ্ছে…';loadingPercent.textContent='লোডিং';loadingBar.style.width='18%';document.getElementById('loading-screen').classList.remove('loaded');setTimeout(()=>location.href='real.html?map='+encodeURIComponent(name),120)}sel.blur()};
 function findTrainAccess(p){
  let engine=null,coach=null,engineDist=1e9,coachDist=1e9;
  towns.forEach(g=>{
@@ -267,15 +280,24 @@ function leaveTrain(){
  else me.position.set(g.position.x+tr.position.x+trainRole.localX,0,g.position.z+TRAIN_TRACK_Z-5);
  me.visible=true;trainRole=null;spd=0;yaw=Math.PI/2;
 }
+let steerValue=0,steerPointer=null,steerStart=0;
+function setVehicleDriving(active){document.body.classList.toggle('vehicle-driving',!!active);if(!active){steerValue=0;const wheel=document.getElementById('steering-wheel');if(wheel)wheel.style.transform='rotate(0deg)'}}
+const wheel=document.getElementById('steering-wheel');
+if(wheel){
+ wheel.addEventListener('pointerdown',e=>{if(!driving)return;steerPointer=e.pointerId;const rect=wheel.getBoundingClientRect();steerStart=Math.atan2(e.clientY-(rect.top+rect.height/2),e.clientX-(rect.left+rect.width/2));wheel.setPointerCapture(e.pointerId);e.preventDefault()});
+ wheel.addEventListener('pointermove',e=>{if(steerPointer!==e.pointerId)return;const rect=wheel.getBoundingClientRect(),angle=Math.atan2(e.clientY-(rect.top+rect.height/2),e.clientX-(rect.left+rect.width/2));let delta=angle-steerStart;while(delta>Math.PI)delta-=Math.PI*2;while(delta<-Math.PI)delta+=Math.PI*2;steerValue=Math.max(-1,Math.min(1,delta/.95));wheel.style.transform='rotate('+(steerValue*115)+'deg)'});
+ const endSteer=e=>{if(steerPointer!==e.pointerId)return;steerPointer=null;steerValue=0;wheel.style.transform='rotate(0deg)'};
+ wheel.addEventListener('pointerup',endSteer);wheel.addEventListener('pointercancel',endSteer);wheel.addEventListener('lostpointercapture',endSteer);
+}
 const K={},press=k=>{if(k!='f')return;const p=me.position;
- if(trainRole){leaveTrain();return}
+ if(trainRole){leaveTrain();setVehicleDriving(false);return}
  const access=findTrainAccess(p);
- if(access.engine){trainRole={type:'driver',town:access.engine.town};me.visible=false;spd=0;return}
- if(access.coach){trainRole={type:'passenger',town:access.coach.town,localX:access.coach.localX};me.visible=false;spd=0;return}
- if(driving){const s=driving.W/2+1.2;p.set(driving.position.x+Math.cos(yaw)*s,driving.position.y,driving.position.z-Math.sin(yaw)*s);driving=null;me.visible=true;return}
+ if(access.engine){trainRole={type:'driver',town:access.engine.town};me.visible=false;spd=0;setVehicleDriving(false);return}
+ if(access.coach){trainRole={type:'passenger',town:access.coach.town,localX:access.coach.localX};me.visible=false;spd=0;setVehicleDriving(false);return}
+ if(driving){const s=driving.W/2+1.2;p.set(driving.position.x+Math.cos(yaw)*s,driving.position.y,driving.position.z-Math.sin(yaw)*s);driving=null;me.visible=true;setVehicleDriving(false);return}
  const v=npc.find(v=>{const dx=p.x-v.position.x,dz=p.z-v.position.z,a=Math.sin(v.rotation.y),c=Math.cos(v.rotation.y);return Math.abs(dx*a+dz*c)<v.L/2+2.5&&Math.abs(dx*c-dz*a)<v.W/2+2.5});if(!v)return;
  if(v.driver){const m=TPL[SPEC[v.t][2]].clone(),a=v.rotation.y,s=v.W/2+1;m.position.set(v.position.x+Math.cos(a)*s,v.position.y,v.position.z-Math.sin(a)*s);m.rotation.y=a+Math.PI/2;m.age=0;sc.add(m);people.push(m);v.driver=false}
- v.free=true;driving=v;yaw=v.rotation.y;spd=0;me.visible=false};
+ v.free=true;driving=v;yaw=v.rotation.y;spd=0;me.visible=false;setVehicleDriving(true)};
 const km={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'};
 onkeydown=e=>{const k=km[e.key]||e.code.replace('Key','').toLowerCase();if(!e.repeat)press(k);K[k]=1;if(km[e.key])e.preventDefault()};onkeyup=e=>K[km[e.key]||e.code.replace('Key','').toLowerCase()]=0;
 document.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>{press(k);K[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>K[k]=0});
@@ -284,7 +306,7 @@ function drawMap(p){mc.clearRect(0,0,130,170);mc.beginPath();B.forEach(b=>mc.lin
 const $=id=>document.getElementById(id);
 function ramp(x,z,y){const d=cur.n=='ঢাকা'?towns.get(cur):null;if(!d)return 0;const lx=x-d.d.x,a=Math.abs(lx);if(Math.abs(z-d.d.z-32)>4.5||a>100)return 0;const h=a<60?8:8*(100-a)/40;return h-y<1.5?h:0}
 const clock=new THREE.Clock;
-function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||me,f=(K.w?1:0)-(K.s?1:0),turn=(K.a?1:0)-(K.d?1:0);
+function loop(){const dt=Math.min(clock.getDelta(),.05);T+=dt;const o=driving||me,f=(K.w?1:0)-(K.s?1:0),turn=driving?(steerValue||((K.d?1:0)-(K.a?1:0))):((K.a?1:0)-(K.d?1:0));
  if(trainRole){spd=trainRole.type==='driver'?((K.w?1:0)-(K.s?1:0))*22:0}else if(driving){spd+=f*30*dt;spd*=1-(f?.6:2.5)*dt;yaw+=turn*dt*1.7*Math.max(-1,Math.min(1,spd/10))}else{spd=f*(f>0?11:5);yaw+=turn*dt*2.6}
  let nx=o.position.x+Math.sin(yaw)*spd*dt,nz=o.position.z+Math.cos(yaw)*spd*dt;
  const tn=towns.get(cur);let hit=!inside(nx,nz),gate=false;
