@@ -950,7 +950,7 @@ function addHouseInstanceBatches(key, items) {
     const compatible=[];
     for(let id=0;id<(data.t||[]).length;id++){
       const meta=metas[id]||{},type=String(meta.railwayType||"").toLowerCase();
-      const isMetro=meta.mode==="metro"||!!meta.isElevated||["subway","light_rail","monorail"].includes(type);
+      const isMetro=meta.mode==="metro"||["subway","light_rail","monorail","tram"].includes(type);
       if((mode==="metro"&&isMetro)||(mode!=="metro"&&!isMetro))compatible.push(data.t[id]);
     }
     const candidates=compatible.length?compatible:(data.t||[]);
