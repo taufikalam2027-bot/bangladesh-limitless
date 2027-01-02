@@ -693,30 +693,32 @@ function addHouseInstanceBatches(key, items) {
   function buildTaggedRoadBridge(roadId,width,layer) {
     const raw=data.r[roadId];if(!raw||raw.length<5)return;
     const points=pts(raw,1);if(points.length<2)return;
-    const length=points.slice(1).reduce((sum,p,i)=>sum+p.distanceTo(points[i]),0);
     const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p.x,0,p.y)),false,"centripetal",0.45);
-    const samples=curve.getPoints(Math.max(12,Math.min(12000,Math.ceil(length/3.8))));
-    const roadWidth=Math.max(5,Math.min(24,Number(width)||6)),deckY=5.7+Math.max(0,Math.min(2,Number(layer)||1))*1.35;
+    const samples=curve.getPoints(Math.max(12,Math.min(12000,Math.ceil(points.slice(1).reduce((sum,p,i)=>sum+p.distanceTo(points[i]),0)/3.8))));
+    const sampleLength=samples.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-samples[i].x,p.z-samples[i].z),0);
+    const roadWidth=Math.max(5,Math.min(24,Number(width)||6)),deckY=5.7+Math.max(0,Math.min(2,Number(layer)||1))*1.35,ramp=Math.min(58,sampleLength*.24);
+    const heightAt=d=>deckY*(ramp>1?Math.max(0,Math.min(1,d/ramp,(sampleLength-d)/ramp)):1);
     const group=new THREE.Group();group.userData.__taggedRoadBridge=true;
-    const unit=new THREE.BoxGeometry(1,1,1),deckMat=new THREE.MeshLambertMaterial({color:0x555b60}),edgeMat=new THREE.MeshLambertMaterial({color:0xd0d0c9}),pierMat=new THREE.MeshLambertMaterial({color:0x858b8d});
-    const deck=new THREE.InstancedMesh(unit,deckMat,samples.length),edgeA=new THREE.InstancedMesh(unit,edgeMat,samples.length),edgeB=new THREE.InstancedMesh(unit,edgeMat,samples.length),piers=new THREE.InstancedMesh(unit,pierMat,Math.max(2,Math.ceil(length/28)*2));
-    const dummy=new THREE.Object3D();let di=0,pi=0,walked=0;const bridgeSamples=[];
+    const unit=new THREE.BoxGeometry(1,1,1),deckMat=new THREE.MeshLambertMaterial({color:0x555b60}),edgeMat=new THREE.MeshLambertMaterial({color:0xd0d0c9}),pierMat=new THREE.MeshLambertMaterial({color:0x858b8d}),markMat=new THREE.MeshLambertMaterial({color:0xe6c65a});
+    const deck=new THREE.InstancedMesh(unit,deckMat,samples.length),edgeA=new THREE.InstancedMesh(unit,edgeMat,samples.length),edgeB=new THREE.InstancedMesh(unit,edgeMat,samples.length),piers=new THREE.InstancedMesh(unit,pierMat,Math.max(2,Math.ceil(sampleLength/28)*2)),marks=new THREE.InstancedMesh(unit,markMat,samples.length);
+    const dummy=new THREE.Object3D();let di=0,pi=0,mi=0,walked=0;const bridgeSamples=[{x:samples[0].x,z:samples[0].z,y:0}];
     for(let i=1;i<samples.length;i++){
       const a=samples[i-1],b=samples[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.1)continue;
-      const yaw=Math.atan2(dx,dz),cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,nx=Math.cos(yaw),nz=-Math.sin(yaw);
-      dummy.position.set(cx,deckY,cz);dummy.rotation.set(0,yaw,0);dummy.scale.set(roadWidth,.72,len+.16);dummy.updateMatrix();deck.setMatrixAt(di,dummy.matrix);
-      dummy.position.set(cx+nx*(roadWidth/2-.18),deckY+.72,cz+nz*(roadWidth/2-.18));dummy.scale.set(.16,.9,len+.12);dummy.updateMatrix();edgeA.setMatrixAt(di,dummy.matrix);
-      dummy.position.set(cx-nx*(roadWidth/2-.18),deckY+.72,cz-nz*(roadWidth/2-.18));dummy.scale.set(.16,.9,len+.12);dummy.updateMatrix();edgeB.setMatrixAt(di,dummy.matrix);
-      walked+=len;
-      if(Math.floor(walked/28)>Math.floor((walked-len)/28)&&pi+2<=piers.count){
-        for(const side of [-1,1]){dummy.position.set(cx+nx*side*1.5,deckY/2,cz+nz*side*1.5);dummy.rotation.set(0,yaw,0);dummy.scale.set(1.15,deckY,1.15);dummy.updateMatrix();piers.setMatrixAt(pi++,dummy.matrix)}
+      const next=walked+len,y0=heightAt(walked),y1=heightAt(next),midY=(y0+y1)/2,yaw=Math.atan2(dx,dz),cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,nx=Math.cos(yaw),nz=-Math.sin(yaw);
+      dummy.position.set(cx,midY,cz);dummy.rotation.set(0,yaw,0);dummy.scale.set(roadWidth,.72,len+.16);dummy.updateMatrix();deck.setMatrixAt(di,dummy.matrix);
+      dummy.position.set(cx+nx*(roadWidth/2-.18),midY+.72,cz+nz*(roadWidth/2-.18));dummy.scale.set(.16,.9,len+.12);dummy.updateMatrix();edgeA.setMatrixAt(di,dummy.matrix);
+      dummy.position.set(cx-nx*(roadWidth/2-.18),midY+.72,cz-nz*(roadWidth/2-.18));dummy.updateMatrix();edgeB.setMatrixAt(di,dummy.matrix);
+      if(di%3===0){dummy.position.set(cx,midY+.375,cz);dummy.scale.set(.13,.04,Math.max(.3,len*.62));dummy.updateMatrix();marks.setMatrixAt(mi++,dummy.matrix)}
+      walked=next;
+      if(Math.floor(walked/28)>Math.floor((walked-len)/28)&&midY>2.5&&pi+2<=piers.count){
+        for(const side of [-1,1]){dummy.position.set(cx+nx*side*1.5,midY/2,cz+nz*side*1.5);dummy.rotation.set(0,yaw,0);dummy.scale.set(1.15,midY,1.15);dummy.updateMatrix();piers.setMatrixAt(pi++,dummy.matrix)}
       }
-      bridgeSamples.push({x:cx,z:cz,y:deckY+.52});di++;
+      bridgeSamples.push({x:b.x,z:b.z,y:y1});di++;
     }
-    deck.count=edgeA.count=edgeB.count=di;piers.count=pi;
-    for(const mesh of [deck,edgeA,edgeB,piers]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;if(mesh.count)group.add(mesh)}
+    deck.count=edgeA.count=edgeB.count=di;piers.count=pi;marks.count=mi;
+    for(const mesh of [deck,edgeA,edgeB,piers,marks]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;if(mesh.count)group.add(mesh)}
     if(di){sc.add(group);const mid=bridgeSamples[Math.floor(bridgeSamples.length/2)];structures.push({group,x:mid.x,z:mid.z});if(typeof bridgeRoutes!=="undefined"&&bridgeSamples.length>1)bridgeRoutes.push({samples:bridgeSamples,width:roadWidth+2,kind:"road-bridge"})}
-    else{unit.dispose();deckMat.dispose();edgeMat.dispose();pierMat.dispose()}
+    else{unit.dispose();deckMat.dispose();edgeMat.dispose();pierMat.dispose();markMat.dispose()}
   }
 
   function buildKushtiaRoadCell(key) {
@@ -730,7 +732,7 @@ function addHouseInstanceBatches(key, items) {
       // Width comes from the map. Narrow roads stay single-lane; wider roads get lane/edge markings.
       const dx = seg.b.x - seg.a.x, dz = seg.b.y - seg.a.y;
       const length = Math.hypot(dx, dz);
-      if (length > 0.3 && seg.width >= 5.8) {
+      if (!seg.bridge && length > 0.3 && seg.width >= 5.8) {
         const nx = -dz / length, nz = dx / length;
         const laneCount = seg.width >= 10.2 ? 3 : 2;
         const edgeWidth = Math.max(0.08, Math.min(0.16, seg.width * 0.018));
