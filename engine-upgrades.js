@@ -524,16 +524,19 @@ function installEngineUpgrades() {
     for (let id = 0; id < (data.t || []).length; id++) {
       const points = pts(data.t[id]);
       if (points.length < 2) continue;
+      const meta = data.featureMeta && Array.isArray(data.featureMeta.railways) ? data.featureMeta.railways[id] || {} : {};
+      const elevated = ["subway", "light_rail", "monorail"].includes(String(meta.railwayType || "").toLowerCase());
       let length = 0;
       for (let i = 1; i < points.length; i++) length += points[i].distanceTo(points[i - 1]);
       const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, 0, p.y)), false, "centripetal", 0.45);
-      // Use the mapped track geometry at fine intervals so the rails and sleepers follow every curve.
+      // The track remains on its mapped footprint; subway geometry receives an elevated concrete viaduct.
       const samples = curve.getPoints(Math.max(points.length * 2, Math.min(16000, Math.ceil(length / 2.1))));
       for (let i = 1; i < samples.length; i++) {
         const a = samples[i - 1], b = samples[i];
         if (Math.hypot(b.x - a.x, b.z - a.z) < 0.18) continue;
         addToBucket(kushtiaRailCells, chunkKey((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), {
-          a: new THREE.Vector2(a.x, a.z), b: new THREE.Vector2(b.x, b.z)
+          a: new THREE.Vector2(a.x, a.z), b: new THREE.Vector2(b.x, b.z),
+          elevated, railwayType: meta.railwayType || "rail"
         });
       }
     }
@@ -554,14 +557,13 @@ function installEngineUpgrades() {
     return found;
   }
 
-  function getHouseInstanceMatrices(model, poly) {
+  function getHouseInstanceMatrices(model, poly, mappedHeight) {
     const xs = poly.map(q => q.x), zs = poly.map(q => q.y);
     const width = Math.max(...xs) - Math.min(...xs);
     const depth = Math.max(...zs) - Math.min(...zs);
     if (!(width > 0.2 && depth > 0.2)) return null;
 
-    // Keep the full GLB hierarchy. A house can contain several meshes/materials;
-    // instancing only its first mesh was the source of the broken, partial models.
+    // Keep every mesh/material from the supplied GLB and fit its plan to the mapped footprint.
     const object = model.clone(true);
     object.updateMatrixWorld(true);
     let bounds = new THREE.Box3().setFromObject(object);
@@ -578,11 +580,14 @@ function installEngineUpgrades() {
     bounds.setFromObject(object);
     size = bounds.getSize(new THREE.Vector3());
 
-    // Uniform scaling preserves the supplied model's dimensions, detail and materials.
-    const scale = Math.min(width * 0.94 / size.x, depth * 0.94 / size.z);
+    const scaleXZ = Math.min(width * 0.94 / size.x, depth * 0.94 / size.z);
+    // A mapped OSM height/level count controls vertical scale; unknown heights keep the model's natural proportion.
+    const scaleY = Number.isFinite(mappedHeight) && mappedHeight > 2
+      ? Math.max(scaleXZ * 0.7, Math.min(scaleXZ * 5.5, mappedHeight / size.y))
+      : scaleXZ;
     const center = bounds.getCenter(new THREE.Vector3());
-    object.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-    object.scale.setScalar(scale);
+    object.position.set(-center.x * scaleXZ, -bounds.min.y * scaleY, -center.z * scaleXZ);
+    object.scale.set(scaleXZ, scaleY, scaleXZ);
 
     const cx = (Math.min(...xs) + Math.max(...xs)) * 0.5;
     const cz = (Math.min(...zs) + Math.max(...zs)) * 0.5;
@@ -614,28 +619,34 @@ function installEngineUpgrades() {
       return false;
     }
 
-    // Every valid footprint receives a textured 3D GLB house instance; no box fallback.
     const xs = poly.map(q => q.x), zs = poly.map(q => q.y);
     const width = Math.max(...xs) - Math.min(...xs);
     const depth = Math.max(...zs) - Math.min(...zs);
     const area = Math.abs(THREE.ShapeUtils.area(poly));
     if (!(width > 0.2 && depth > 0.2 && area > 0.02)) return false;
 
-    const index = id % HOUSE_PREFABS.length;
-    const prefab = HOUSE_PREFABS[index];
-    const model = TPL[prefab];
+    // Prefer real building:levels/height metadata; use footprint size only to choose a suitable prefab when tags are absent.
+    const meta = data.featureMeta && Array.isArray(data.featureMeta.buildings) ? data.featureMeta.buildings[id] || {} : {};
+    const floors = Number(meta.levels || raw[0]) || 0;
+    const heightMeters = Number(meta.heightMeters) || (floors > 0 ? floors * 3.15 : 0);
+    let index;
+    if (floors >= 4 || heightMeters >= 14 || area >= 600) index = 1;
+    else if (floors >= 1) index = id % 2 === 0 ? 0 : 2;
+    else index = area >= 230 ? 1 : (id % 2 === 0 ? 0 : 2);
+
+    const model = TPL[HOUSE_PREFABS[index]];
     if (!model) {
-      console.error("Required 3D house prefab is unavailable:", prefab);
+      console.error("Required 3D house prefab is unavailable:", HOUSE_PREFABS[index]);
       return false;
     }
-    const matrices = getHouseInstanceMatrices(model, poly);
+    const matrices = getHouseInstanceMatrices(model, poly, heightMeters);
     if (!matrices) return false;
     matricesByPrefab[index].push(matrices);
     indexBuilding(poly);
     return true;
   }
 
-  function addHouseInstanceBatches(key, items) {
+function addHouseInstanceBatches(key, items) {
     const matricesByPrefab = [[], [], []];
     for (const item of items) addKushtiaBuilding(item.raw, item.id, matricesByPrefab);
 
