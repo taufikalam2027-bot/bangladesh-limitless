@@ -41,7 +41,8 @@ jobs:
         run: |
           python scripts/build_world_data.py \
             --pbf /tmp/bangladesh-latest.osm.pbf \
-            --out world
+            --out world \
+            --district dhaka
 
       - name: Commit generated district data
         run: |
