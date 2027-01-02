@@ -513,9 +513,11 @@ function installEngineUpgrades() {
         const a = samples[i - 1], b = samples[i];
         if (Math.hypot(b.x - a.x, b.z - a.z) < 0.2) continue;
         const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
+        const roadMeta = data.featureMeta && Array.isArray(data.featureMeta.roads) ? data.featureMeta.roads[id] || {} : {};
+        const bridge = !!(roadMeta.isBridge || (roadMeta.bridge && roadMeta.bridge !== "no") || Number(roadMeta.layer) > 0);
         addToBucket(kushtiaRoadCells, chunkKey(midX, midZ), {
           a: new THREE.Vector2(a.x, a.z), b: new THREE.Vector2(b.x, b.z),
-          width: Math.max(1, Number(raw[0]) || 5), roadId: id
+          width: Math.max(1, Number(raw[0]) || 5), roadId: id, bridge, bridgeLayer: Number(roadMeta.layer) || 1
         });
       }
     }
@@ -525,18 +527,25 @@ function installEngineUpgrades() {
       const points = pts(data.t[id]);
       if (points.length < 2) continue;
       const meta = data.featureMeta && Array.isArray(data.featureMeta.railways) ? data.featureMeta.railways[id] || {} : {};
-      const elevated = ["subway", "light_rail", "monorail"].includes(String(meta.railwayType || "").toLowerCase());
+      const mode = String(meta.mode || "").toLowerCase();
+      const elevated = mode === "metro" || !!meta.isElevated || ["subway", "light_rail", "monorail"].includes(String(meta.railwayType || "").toLowerCase());
       let length = 0;
       for (let i = 1; i < points.length; i++) length += points[i].distanceTo(points[i - 1]);
       const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, 0, p.y)), false, "centripetal", 0.45);
-      // The track remains on its mapped footprint; subway geometry receives an elevated concrete viaduct.
       const samples = curve.getPoints(Math.max(points.length * 2, Math.min(16000, Math.ceil(length / 2.1))));
+      if (elevated && typeof bridgeRoutes !== "undefined") {
+        const elevatedSamples = curve.getPoints(Math.max(2, Math.ceil(length / 24))).map(p => ({x:p.x,z:p.z,y:8.25}));
+        if (elevatedSamples.length > 1) bridgeRoutes.push({samples:elevatedSamples,width:6.8,kind:"metro"});
+      }
+      let walked = 0;
       for (let i = 1; i < samples.length; i++) {
-        const a = samples[i - 1], b = samples[i];
-        if (Math.hypot(b.x - a.x, b.z - a.z) < 0.18) continue;
+        const a = samples[i - 1], b = samples[i], segLength = Math.hypot(b.x-a.x,b.z-a.z);
+        if (segLength < 0.18) continue;
+        const nextWalked = walked + segLength;
+        const pier = elevated && Math.floor(nextWalked / 28) > Math.floor(walked / 28);
+        walked = nextWalked;
         addToBucket(kushtiaRailCells, chunkKey((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), {
-          a: new THREE.Vector2(a.x, a.z), b: new THREE.Vector2(b.x, b.z),
-          elevated, railwayType: meta.railwayType || "rail"
+          a: new THREE.Vector2(a.x, a.z), b: new THREE.Vector2(b.x, b.z), elevated, pier, railwayType: meta.railwayType || "rail", mode
         });
       }
     }
@@ -681,13 +690,42 @@ function addHouseInstanceBatches(key, items) {
     }
   }
 
+  function buildTaggedRoadBridge(roadId,width,layer) {
+    const raw=data.r[roadId];if(!raw||raw.length<5)return;
+    const points=pts(raw,1);if(points.length<2)return;
+    const length=points.slice(1).reduce((sum,p,i)=>sum+p.distanceTo(points[i]),0);
+    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p.x,0,p.y)),false,"centripetal",0.45);
+    const samples=curve.getPoints(Math.max(12,Math.min(12000,Math.ceil(length/3.8))));
+    const roadWidth=Math.max(5,Math.min(24,Number(width)||6)),deckY=5.7+Math.max(0,Math.min(2,Number(layer)||1))*1.35;
+    const group=new THREE.Group();group.userData.__taggedRoadBridge=true;
+    const unit=new THREE.BoxGeometry(1,1,1),deckMat=new THREE.MeshLambertMaterial({color:0x555b60}),edgeMat=new THREE.MeshLambertMaterial({color:0xd0d0c9}),pierMat=new THREE.MeshLambertMaterial({color:0x858b8d});
+    const deck=new THREE.InstancedMesh(unit,deckMat,samples.length),edgeA=new THREE.InstancedMesh(unit,edgeMat,samples.length),edgeB=new THREE.InstancedMesh(unit,edgeMat,samples.length),piers=new THREE.InstancedMesh(unit,pierMat,Math.max(2,Math.ceil(length/28)*2));
+    const dummy=new THREE.Object3D();let di=0,pi=0,walked=0;const bridgeSamples=[];
+    for(let i=1;i<samples.length;i++){
+      const a=samples[i-1],b=samples[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.1)continue;
+      const yaw=Math.atan2(dx,dz),cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,nx=Math.cos(yaw),nz=-Math.sin(yaw);
+      dummy.position.set(cx,deckY,cz);dummy.rotation.set(0,yaw,0);dummy.scale.set(roadWidth,.72,len+.16);dummy.updateMatrix();deck.setMatrixAt(di,dummy.matrix);
+      dummy.position.set(cx+nx*(roadWidth/2-.18),deckY+.72,cz+nz*(roadWidth/2-.18));dummy.scale.set(.16,.9,len+.12);dummy.updateMatrix();edgeA.setMatrixAt(di,dummy.matrix);
+      dummy.position.set(cx-nx*(roadWidth/2-.18),deckY+.72,cz-nz*(roadWidth/2-.18));dummy.scale.set(.16,.9,len+.12);dummy.updateMatrix();edgeB.setMatrixAt(di,dummy.matrix);
+      walked+=len;
+      if(Math.floor(walked/28)>Math.floor((walked-len)/28)&&pi+2<=piers.count){
+        for(const side of [-1,1]){dummy.position.set(cx+nx*side*1.5,deckY/2,cz+nz*side*1.5);dummy.rotation.set(0,yaw,0);dummy.scale.set(1.15,deckY,1.15);dummy.updateMatrix();piers.setMatrixAt(pi++,dummy.matrix)}
+      }
+      bridgeSamples.push({x:cx,z:cz,y:deckY+.52});di++;
+    }
+    deck.count=edgeA.count=edgeB.count=di;piers.count=pi;
+    for(const mesh of [deck,edgeA,edgeB,piers]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;if(mesh.count)group.add(mesh)}
+    if(di){sc.add(group);const mid=bridgeSamples[Math.floor(bridgeSamples.length/2)];structures.push({group,x:mid.x,z:mid.z});if(typeof bridgeRoutes!=="undefined"&&bridgeSamples.length>1)bridgeRoutes.push({samples:bridgeSamples,width:roadWidth+2,kind:"road-bridge"})}
+    else{unit.dispose();deckMat.dispose();edgeMat.dispose();pierMat.dispose()}
+  }
+
   function buildKushtiaRoadCell(key) {
     if (kushtiaRoadChunksBuilt.has(key)) return;
     kushtiaRoadChunksBuilt.add(key);
     const segments = kushtiaRoadCells.get(key) || [];
     const processedHere = new Set();
     for (const seg of segments) {
-      line([seg.a, seg.b], seg.width, 0.1, seg.width < 3 ? "#9a8a6a" : "#4a4b50", true);
+      if (!seg.bridge) line([seg.a, seg.b], seg.width, 0.1, seg.width < 3 ? "#9a8a6a" : "#4a4b50", true);
 
       // Width comes from the map. Narrow roads stay single-lane; wider roads get lane/edge markings.
       const dx = seg.b.x - seg.a.x, dz = seg.b.y - seg.a.y;
@@ -717,52 +755,41 @@ function addHouseInstanceBatches(key, items) {
       if (!processedHere.has(seg.roadId) && !kushtiaRoadsProcessed.has(seg.roadId)) {
         processedHere.add(seg.roadId);
         kushtiaRoadsProcessed.add(seg.roadId);
-        makeRoadBridge(data.r[seg.roadId]);
+        if (seg.bridge) buildTaggedRoadBridge(seg.roadId,seg.width,seg.bridgeLayer);
+        else makeRoadBridge(data.r[seg.roadId]);
       }
     }
 
     const rails = kushtiaRailCells.get(key) || [];
     if (rails.length) {
-      const cell = key.split(",").map(Number);
-      const targetTile = tile((cell[0] + 0.5) * S, (cell[1] + 0.5) * S);
-      const group = new THREE.Group();
-      group.userData.__railTrackChunk = true;
-      const unit = new THREE.BoxGeometry(1, 1, 1);
-      const ballastMaterial = new THREE.MeshLambertMaterial({ color: 0x696b68 });
-      const sleeperMaterial = new THREE.MeshLambertMaterial({ color: 0x514032 });
-      const steelMaterial = new THREE.MeshLambertMaterial({ color: 0x9ba1a4, metalness: 0.55, roughness: 0.42 });
-      const ballast = new THREE.InstancedMesh(unit, ballastMaterial, rails.length);
-      const sleepers = new THREE.InstancedMesh(unit, sleeperMaterial, rails.length);
-      const railA = new THREE.InstancedMesh(unit, steelMaterial, rails.length);
-      const railB = new THREE.InstancedMesh(unit, steelMaterial, rails.length);
-      const dummy = new THREE.Object3D();
-      let count = 0;
-      for (const seg of rails) {
-        const dx = seg.b.x - seg.a.x, dz = seg.b.y - seg.a.y;
-        const len = Math.hypot(dx, dz);
-        if (len < 0.18) continue;
-        const yaw = Math.atan2(dx, dz), cx = (seg.a.x + seg.b.x) * 0.5, cz = (seg.a.y + seg.b.y) * 0.5;
-        const nx = Math.cos(yaw), nz = -Math.sin(yaw);
-        dummy.position.set(cx, 0.06, cz); dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(3.05, 0.13, len + 0.18); dummy.updateMatrix(); ballast.setMatrixAt(count, dummy.matrix);
-        dummy.position.set(cx, 0.19, cz); dummy.scale.set(2.65, 0.18, Math.min(0.34, len + 0.06)); dummy.updateMatrix(); sleepers.setMatrixAt(count, dummy.matrix);
-        dummy.position.set(cx + nx * 0.78, 0.34, cz + nz * 0.78); dummy.scale.set(0.14, 0.22, len + 0.16); dummy.updateMatrix(); railA.setMatrixAt(count, dummy.matrix);
-        dummy.position.set(cx - nx * 0.78, 0.34, cz - nz * 0.78); dummy.scale.set(0.14, 0.22, len + 0.16); dummy.updateMatrix(); railB.setMatrixAt(count, dummy.matrix);
+      const cell=key.split(",").map(Number),targetTile=tile((cell[0]+.5)*S,(cell[1]+.5)*S);
+      const group=new THREE.Group();group.userData.__railTrackChunk=true;
+      const unit=new THREE.BoxGeometry(1,1,1);
+      const ballastMaterial=new THREE.MeshLambertMaterial({color:0x696b68}),sleeperMaterial=new THREE.MeshLambertMaterial({color:0x514032});
+      const steelMaterial=new THREE.MeshStandardMaterial({color:0x9ba1a4,metalness:.62,roughness:.38}),viaductMaterial=new THREE.MeshLambertMaterial({color:0x9a9d9d});
+      const ballast=new THREE.InstancedMesh(unit,ballastMaterial,rails.length),sleepers=new THREE.InstancedMesh(unit,sleeperMaterial,rails.length);
+      const railA=new THREE.InstancedMesh(unit,steelMaterial,rails.length),railB=new THREE.InstancedMesh(unit,steelMaterial,rails.length);
+      const decks=new THREE.InstancedMesh(unit,viaductMaterial,rails.length),columns=new THREE.InstancedMesh(unit,viaductMaterial,Math.max(1,rails.length*2));
+      const dummy=new THREE.Object3D();let count=0,pierCount=0;
+      for(const seg of rails){
+        const dx=seg.b.x-seg.a.x,dz=seg.b.y-seg.a.y,len=Math.hypot(dx,dz);if(len<.18)continue;
+        const yaw=Math.atan2(dx,dz),cx=(seg.a.x+seg.b.x)/2,cz=(seg.a.y+seg.b.y)/2,nx=Math.cos(yaw),nz=-Math.sin(yaw);
+        const trackY=seg.elevated?8.25:.34;
+        if(seg.elevated){
+          dummy.position.set(cx,7.45,cz);dummy.rotation.set(0,yaw,0);dummy.scale.set(6.2,.82,len+.2);dummy.updateMatrix();decks.setMatrixAt(count,dummy.matrix);
+          if(seg.pier){for(const side of [-1,1]){dummy.position.set(cx+nx*1.45,3.72,cz+nz*1.45);dummy.rotation.set(0,yaw,0);dummy.scale.set(1.15,7.35,1.15);dummy.updateMatrix();columns.setMatrixAt(pierCount++,dummy.matrix)}}
+        }
+        dummy.position.set(cx,seg.elevated?7.91:.06,cz);dummy.rotation.set(0,yaw,0);dummy.scale.set(3.05,.13,len+.18);dummy.updateMatrix();ballast.setMatrixAt(count,dummy.matrix);
+        dummy.position.set(cx,seg.elevated?8.08:.19,cz);dummy.scale.set(2.65,.18,Math.min(.34,len+.06));dummy.updateMatrix();sleepers.setMatrixAt(count,dummy.matrix);
+        dummy.position.set(cx+nx*.78,trackY,cz+nz*.78);dummy.scale.set(.14,.22,len+.16);dummy.updateMatrix();railA.setMatrixAt(count,dummy.matrix);
+        dummy.position.set(cx-nx*.78,trackY,cz-nz*.78);dummy.updateMatrix();railB.setMatrixAt(count,dummy.matrix);
         count++;
       }
-      for (const mesh of [ballast, sleepers, railA, railB]) {
-        mesh.count = count;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        group.add(mesh);
+      for(const mesh of [ballast,sleepers,railA,railB,decks,columns]){
+        mesh.count=mesh===columns?pierCount:count;mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;if(mesh.count)group.add(mesh);
       }
-      if (count) {
-        sc.add(group);
-        targetTile.objs.push(group);
-      } else {
-        unit.dispose(); ballastMaterial.dispose(); sleeperMaterial.dispose(); steelMaterial.dispose();
-      }
+      if(count){sc.add(group);targetTile.objs.push(group)}
+      else{unit.dispose();ballastMaterial.dispose();sleeperMaterial.dispose();steelMaterial.dispose();viaductMaterial.dispose()}
     }
   }
 
@@ -908,40 +935,39 @@ function addHouseInstanceBatches(key, items) {
       if (Array.isArray(item)) {
         return { x: Number(item[0]), z: Number(item[1]), name: String(item[2] || "রেলওয়ে স্টেশন"), id: index };
       }
-      return {
-        x: Number(item && item.x),
-        z: Number(item && (item.z !== undefined ? item.z : item.y)),
-        name: String(item && (item.name || item.label) || "রেলওয়ে স্টেশন"),
-        id: index
-      };
+      const tags=item&&item.tags&&typeof item.tags==="object"?item.tags:{};
+      const name=String(item&&(item.name||item.label)||"রেলওয়ে স্টেশন");
+      const mode=tags.station==="subway"||tags.subway==="yes"||tags.railway==="subway"||/metro|mrt/i.test(name)?"metro":"rail";
+      return {x:Number(item&&item.x),z:Number(item&&(item.z!==undefined?item.z:item.y)),name,tags,mode,id:index};
     }).filter(item => Number.isFinite(item.x) && Number.isFinite(item.z));
   }
 
-  function stationRailPlacement(x, z) {
-    let best = Infinity, placement = null;
-    for (const raw of data.t || []) {
-      const p = pts(raw);
-      for (let i = 1; i < p.length; i++) {
-        const a = p[i - 1], b = p[i], dx = b.x - a.x, dz = b.y - a.y;
-        const den = dx * dx + dz * dz || 1;
-        const f = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.y) * dz) / den));
-        const px = a.x + dx * f, pz = a.y + dz * f;
-        const distance = Math.hypot(x - px, z - pz);
-        if (distance < best) {
-          best = distance;
-          placement = { x: px, z: pz, heading: Math.atan2(dx, dz), distance };
-        }
+  function stationRailPlacement(x,z,mode) {
+    let best=Infinity,placement=null;
+    const metas=data.featureMeta&&Array.isArray(data.featureMeta.railways)?data.featureMeta.railways:[];
+    const compatible=[];
+    for(let id=0;id<(data.t||[]).length;id++){
+      const meta=metas[id]||{},type=String(meta.railwayType||"").toLowerCase();
+      const isMetro=meta.mode==="metro"||!!meta.isElevated||["subway","light_rail","monorail"].includes(type);
+      if((mode==="metro"&&isMetro)||(mode!=="metro"&&!isMetro))compatible.push(data.t[id]);
+    }
+    const candidates=compatible.length?compatible:(data.t||[]);
+    for(const raw of candidates){
+      const p=pts(raw);
+      for(let i=1;i<p.length;i++){
+        const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.y-a.y,den=dx*dx+dz*dz||1;
+        const f=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.y)*dz)/den)),px=a.x+dx*f,pz=a.y+dz*f,distance=Math.hypot(x-px,z-pz);
+        if(distance<best){best=distance;placement={x:px,z:pz,heading:Math.atan2(dx,dz),distance}}
       }
     }
-    // Snap verified station coordinates to the mapped railway rather than floating the platform away.
-    return best <= 450 ? placement : null;
+    return best<=450?placement:null;
   }
 
   function renderMappedStations() {
     const records = mappedStationRecords();
     let rendered = 0;
     for (const record of records) {
-      const placement = stationRailPlacement(record.x, record.z);
+      const placement = stationRailPlacement(record.x, record.z, record.mode);
       if (!placement) continue;
       const group = new THREE.Group();
       const material = color => new THREE.MeshLambertMaterial({ color });
@@ -951,16 +977,15 @@ function addHouseInstanceBatches(key, items) {
         group.add(mesh);
         return mesh;
       };
-      // Railway platform and canopy are oriented along the nearest mapped track.
-      makeBox(5.4, 0.35, 0, 6.8, 0.7, 50, 0xb8b8ad);
-      makeBox(5.4, 0.72, 0, 6.9, 0.16, 50.5, 0x777b7d);
-      makeBox(13.2, 2.4, 1, 12.5, 4.8, 15, 0xe2d9c7);
-      makeBox(13.2, 4.95, 1, 13.3, 0.55, 16, 0x8e382c);
-      for (const z of [-20, -10, 0, 10, 20]) {
-        makeBox(5.4, 3.1, z, 0.28, 5.3, 0.28, 0x6d5a42);
-      }
-      makeBox(5.4, 5.8, 0, 8.4, 0.32, 51, 0x9b3029);
-      makeBox(5.4, 6.05, -25, 3, 0.75, 0.2, 0xf2e8d5);
+      const baseY=record.mode==="metro"?8.15:0;
+      makeBox(5.4,baseY+.35,0,6.8,.7,50,0xb8b8ad);
+      makeBox(5.4,baseY+.72,0,6.9,.16,50.5,0x777b7d);
+      makeBox(13.2,baseY+2.4,1,12.5,4.8,15,0xe2d9c7);
+      makeBox(13.2,baseY+4.95,1,13.3,.55,16,0x8e382c);
+      for(const z of [-20,-10,0,10,20])makeBox(5.4,baseY+3.1,z,.28,5.3,.28,0x6d5a42);
+      makeBox(5.4,baseY+5.8,0,8.4,.32,51,0x9b3029);
+      makeBox(5.4,baseY+6.05,-25,3,.75,.2,0xf2e8d5);
+      if(record.mode==="metro")for(const z of [-18,-6,6,18]){makeBox(0,4,z,1.3,8.1,1.3,0x858b8d);makeBox(10.8,4,z,1.3,8.1,1.3,0x858b8d);}
       const signCanvas = document.createElement("canvas");
       signCanvas.width = 640; signCanvas.height = 128;
       const signContext = signCanvas.getContext("2d");
@@ -971,7 +996,7 @@ function addHouseInstanceBatches(key, items) {
       signContext.fillText(record.name, 320, 64, 600);
       const signTexture = new THREE.CanvasTexture(signCanvas);
       const nameSign = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 2.1), new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide }));
-      nameSign.position.set(13.2, 6.15, -7.0);
+      nameSign.position.set(13.2, baseY+6.15, -7.0);
       nameSign.rotation.y = Math.PI / 2;
       group.add(nameSign);
       group.position.set(placement.x, 0, placement.z);
@@ -979,6 +1004,24 @@ function addHouseInstanceBatches(key, items) {
       sc.add(group);
       structures.push({ group, x: record.x, z: record.z });
       rendered++;
+    }
+    return rendered;
+  }
+
+  function renderFuelStations() {
+    const pois=data&&data.featureMeta&&Array.isArray(data.featureMeta.pois)?data.featureMeta.pois:[];
+    const fuel=pois.filter(item=>item&&(item.poiType==="fuel"||(item.tags&&item.tags.amenity==="fuel"))&&Number.isFinite(Number(item.x))&&Number.isFinite(Number(item.z)));
+    let rendered=0;
+    for(const item of fuel.slice(0,240)){
+      const x=Number(item.x),z=Number(item.z);if(isWaterPoint(x,z))continue;
+      const group=new THREE.Group(),mat=c=>new THREE.MeshLambertMaterial({color:c});
+      const roof=mat(0xe7e7e0),red=mat(0xb72d2d),white=mat(0xf1eee6),dark=mat(0x39434a),glass=mat(0x76a5b3);
+      const box=(w,h,d,px,py,pz,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(px,py,pz);o.castShadow=true;o.receiveShadow=true;group.add(o)};
+      box(24,.18,19,0,.1,0,white);box(19,.55,13,0,5.4,0,roof);box(19,.2,13,0,5.78,0,red);
+      for(const px of [-8,8])for(const pz of [-5,5])box(.48,5.2,.48,px,2.8,pz,white);
+      for(const px of [-5,0,5]){box(.72,1.55,.7,px,1,0,red);box(.58,.48,.11,px,1.25,.38,glass);box(.3,.42,.12,px,1.25,.46,dark);box(.08,.75,.08,px+.46,.95,.22,dark)}
+      box(8,3.2,5,0,1.7,-10,dark);box(7.5,2.3,.12,0,2,-7.43,glass);box(5,.7,.15,0,3.55,-7.42,red);
+      group.position.set(x,0,z);sc.add(group);structures.push({group,x,z});rendered++;
     }
     return rendered;
   }
@@ -999,12 +1042,13 @@ function addHouseInstanceBatches(key, items) {
     if (!ready || !sc || !me) return;
     activeMapBounds = calculateActiveMapBounds();
     const stationCount = renderMappedStations();
+    const fuelCount = renderFuelStations();
     terrainSeed = ((data.b.length * 8191) ^ (data.r.length * 131) ^ 0x51f15e) | 0;
     skyMesh = createSky();
     syncTerrainChunks(me.position.x, me.position.z);
     if (window.__banglaMapEngineStatus) window.__banglaMapEngineStatus("Perlin + Splat, Spline Roads, IK, Water Shader, Poisson Scatter, Wind, Volumetric Sky, Atmosphere, Chunk Streaming");
     if (typeof showMapLoading === "function") {
-      showMapLoading(100, stationCount ? "স্টেশনসহ ম্যাপ প্রস্তুত" : "ম্যাপ প্রস্তুত");
+      showMapLoading(100, stationCount || fuelCount ? `স্টেশন ${stationCount} • ফুয়েল স্টেশন ${fuelCount} প্রস্তুত` : "ম্যাপ প্রস্তুত");
       setTimeout(() => hideMapLoading(), 520);
     }
     if (typeof updateMapMessage === "function") updateMapMessage(stationCount);
@@ -1039,7 +1083,7 @@ function addHouseInstanceBatches(key, items) {
         terrainChunks: terrainChunks.size,
         windMaterials: windMaterials.length,
         ikLegs: ikLegs.length,
-        stationCount: mappedStationRecords().length
+        stationCount: mappedStationRecords().length, fuelStationCount: data && data.featureMeta && Array.isArray(data.featureMeta.pois) ? data.featureMeta.pois.filter(p=>p.poiType==='fuel').length : 0
       };
     }
   };
