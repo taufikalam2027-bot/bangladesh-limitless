@@ -86,10 +86,19 @@ function decodeMapBytes(buffer,path){
 }
 async function fetchMapData(name){
  const entry=MAP_REGISTRY[name];if(!entry)throw new Error('Map registry-তে জেলা পাওয়া যায়নি');
- const response=await fetch(entry.file);
- if(!response.ok)throw new Error(entry.file+' • HTTP '+response.status);
- const bytes=await response.arrayBuffer();
- return JSON.parse(await decodeMapBytes(bytes,entry.file));
+ const candidates=name==='dhaka'?['world/dhaka.json.gz',entry.file]:[entry.file];
+ let lastError=null;
+ for(const file of candidates){
+  try{
+   const response=await fetch(file);
+   if(!response.ok){lastError=new Error(file+' • HTTP '+response.status);continue}
+   const bytes=await response.arrayBuffer();
+   const dataset=JSON.parse(await decodeMapBytes(bytes,file));
+   if(!dataset||!Array.isArray(dataset.b)||!Array.isArray(dataset.r)||!Array.isArray(dataset.t))throw new Error(file+' • map schema invalid');
+   return dataset;
+  }catch(error){lastError=error}
+ }
+ throw lastError||new Error('Map data unavailable');
 }
 function getMapExtent(dataset){
  const bounds={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};
@@ -112,7 +121,7 @@ function setupHero(sc0){sc0.updateMatrixWorld(true);const at=n=>sc0.getObjectByN
  [['LeftUpLeg',.55,0],['RightUpLeg',-.55,0],['LeftLeg',.35,1],['RightLeg',-.35,1],['LeftArm',-.4,0],['RightArm',.4,0]].forEach(([n,a,knee])=>{const b=at(n),p=b.parent.getWorldQuaternion(new THREE.Quaternion());bones.push({b,a,knee,p,inv:p.clone().invert(),rest:b.quaternion.clone()})})}
 const AX=new THREE.Vector3(1,0,0),Q=new THREE.Quaternion();
 function walkHero(ph,on){bones.forEach(o=>{const v=on?Math.sin(ph):0;Q.setFromAxisAngle(AX,o.knee?Math.max(0,v*o.a/Math.abs(o.a))*.8:-v*o.a);o.b.quaternion.copy(o.inv).multiply(Q).multiply(o.p).multiply(o.rest)})}
-let npc=[],people=[],boats=[],animals=[],structures=[],bridgeRoutes=[],train=null,rail=null,wk=0,T=0,treeModelCounter=0;
+let npc=[],people=[],boats=[],animals=[],structures=[],bridgeRoutes=[],train=null,rail=null,trainRuns=[],wk=0,T=0,treeModelCounter=0;
 function path(a){const p=pts(a),len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+p[i].distanceTo(p[i-1]));return{p,len,L:len[len.length-1]}}
 function at(q,s){let i=1;while(i<q.p.length-1&&q.len[i]<s)i++;const a=q.p[i-1],b=q.p[i],k=Math.max(0,Math.min(1,(s-q.len[i-1])/(q.len[i]-q.len[i-1]||1)));return{x:a.x+(b.x-a.x)*k,z:a.y+(b.y-a.y)*k,h:Math.atan2(b.x-a.x,b.y-a.y)}}
 function chain(list){
@@ -139,9 +148,32 @@ function chain(list){
  routes.sort((a,b)=>length(b)-length(a));
  return routes[0]||[];
 }
-function actors(x,z){people=[];npc=[];animals=[];const near=data.r.filter(a=>a[0]>=5).map(a=>({w:a[0],...path(a.slice(1))})).filter(q=>q.L>60).sort((a,b)=>Math.hypot(a.p[0].x-x,a.p[0].y-z)-Math.hypot(b.p[0].x-x,b.p[0].y-z));
- near.slice(0,13).forEach((q,i)=>{const v=vehicle(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','police','bus','truck','golden_bus','red_passenger_bus','royal_express_bus'][i]);v.q=q;v.s=Math.min(q.L/2,15+i*3);v.dir=1;sc.add(v);npc.push(v);drive(v,0)});
- rail=null;train=null;if(data.t.length){rail=path(chain(data.t));const metro=currentMap==='dhaka'&&TPL.metro_rail;train=metro?[metro.clone()]:[...Array(6)].map((_,i)=>TPL[i?'coach':'loco'].clone());train.forEach(c=>sc.add(c))}}
+function actors(x,z){
+ people=[];npc=[];animals=[];
+ const near=data.r.filter(a=>a[0]>=5).map(a=>({w:a[0],...path(a.slice(1))})).filter(q=>q.L>60)
+  .sort((a,b)=>Math.hypot(a.p[0].x-x,a.p[0].y-z)-Math.hypot(b.p[0].x-x,b.p[0].y-z));
+ near.slice(0,currentMap==='dhaka'?24:13).forEach((q,i)=>{
+  const v=vehicle(['police','bus','truck','golden_bus','orange_passenger_bus','red_passenger_bus','royal_express_bus','police','bus','truck','golden_bus','red_passenger_bus','royal_express_bus'][i%13]);
+  v.q=q;v.s=Math.min(q.L/2,15+i*3);v.dir=1;sc.add(v);npc.push(v);drive(v,0)
+ });
+ rail=null;train=null;trainRuns=[];
+ const meta=Array.isArray(data.featureMeta?.railways)?data.featureMeta.railways:[];
+ const hasTypedGeometry=meta.some(item=>Array.isArray(item.geometry)&&item.geometry.length>=4);
+ const metroTypes=new Set(['subway','light_rail','monorail','tram']);
+ const metroParts=hasTypedGeometry?meta.filter(item=>metroTypes.has(item.railwayType)&&Array.isArray(item.geometry)).map(item=>item.geometry):[];
+ const surfaceParts=hasTypedGeometry?meta.filter(item=>!metroTypes.has(item.railwayType)&&Array.isArray(item.geometry)).map(item=>item.geometry):(data.t||[]);
+ const makeRun=(segments,isMetro)=>{
+  const points=chain(segments);if(points.length<4)return;
+  const route=path(points);if(route.L<100)return;
+  const cars=isMetro?[TPL.metro_rail.clone()]:[TPL.loco.clone(),...Array.from({length:5},()=>TPL.coach.clone())];
+  cars.forEach(car=>{car.visible=false;sc.add(car)});
+  trainRuns.push({route,cars,metro:isMetro,speed:isMetro?16:13,spacing:isMetro?0:18.3,phase:trainRuns.length*37});
+ };
+ if(metroParts.length)makeRun(metroParts,true);
+ if(surfaceParts.length)makeRun(surfaceParts,false);
+ if(!hasTypedGeometry&&data.t.length){rail=path(chain(data.t));}
+ if(trainRuns.length){train=trainRuns.flatMap(run=>run.cars)}
+}
 function drive(v,dt){if(v.free)return;const q=v.q,p=at(q,v.s),h=v.dir>0?p.h:p.h+Math.PI,fx=Math.sin(h),fz=Math.cos(h),o=q.w/4;
  const ahead=(t,l,w)=>{const dx=t.x-v.position.x,dz=t.z-v.position.z,a=dx*fx+dz*fz;return a>0&&a<v.L/2+l&&Math.abs(dx*fz-dz*fx)<v.W/2+w};
  const stop=(!driving&&ahead(me.position,5,.8))||npc.some(u=>u!=v&&Math.cos(u.rotation.y-h)>.5&&ahead(u.position,u.L/2+2,.2));
@@ -715,7 +747,19 @@ const clock=new THREE.Clock;let n=0;
  }else{p.y=bridgeSurfaceY(p.x,p.z)}
  npc.forEach(v=>drive(v,dt));people.forEach(m=>{m.age+=dt;m.rotation.x=m.age<1.2?-1.4*Math.min(1,m.age*3):0;if(m.age>1.6&&m.age<7)m.translateZ(2*dt)});
  boats.forEach(b=>{b.s=(b.s+b.speed*dt)%(b.q.L||1);const q=at(b.q,b.s);b.mesh.position.set(q.x,.22+Math.sin(T*2+b.phase)*.045,q.z);b.mesh.rotation.y=q.h});
- if(train){const h=(T*18)%(rail.L+110);train.forEach((c,i)=>{const d=h-(i?i*18.3-.5:0),q=at(rail,d);c.visible=d>0&&d<rail.L;c.position.set(q.x,.44,q.z);c.rotation.y=q.h})}
+ trainRuns.forEach(run=>{
+  const span=run.metro?30:(run.cars.length-1)*run.spacing+18;
+  const lead=(T*run.speed+run.phase)%(run.route.L+span);
+  run.cars.forEach((car,index)=>{
+   const d=lead-index*run.spacing;
+   const visible=d>=0&&d<=run.route.L;
+   car.visible=visible;
+   if(!visible)return;
+   const q=at(run.route,d);
+   car.position.set(q.x,run.metro?8.3:.44,q.z);
+   car.rotation.y=q.h;
+  });
+ });
 window.BanglaWorldStream.mapTiles(p);window.BanglaWorldStream.update(dt,p);
  structures.forEach(o=>{if(o.group)o.group.visible=Math.hypot(o.x-p.x,o.z-p.z)<650});
  const b=driving?driving.L+8:6;cam.position.set(p.x-Math.sin(yaw)*b,p.y+(driving?6:4),p.z-Math.cos(yaw)*b);cam.lookAt(p.x,p.y+1.5,p.z);if(!(n++%6))mini(p);R.render(sc,cam)})();
