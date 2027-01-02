@@ -953,6 +953,7 @@ function addHouseInstanceBatches(key, items) {
       const isMetro=meta.mode==="metro"||["subway","light_rail","monorail","tram"].includes(type);
       if((mode==="metro"&&isMetro)||(mode!=="metro"&&!isMetro))compatible.push(data.t[id]);
     }
+    if(metas.length&&!compatible.length)return null;
     const candidates=compatible.length?compatible:(data.t||[]);
     for(const raw of candidates){
       const p=pts(raw);
@@ -1016,6 +1017,12 @@ function addHouseInstanceBatches(key, items) {
     let rendered=0;
     for(const item of fuel.slice(0,240)){
       const x=Number(item.x),z=Number(item.z);if(isWaterPoint(x,z))continue;
+      let heading=0,bestRoad=Infinity;
+      for(const raw of data.r||[]){const p=pts(raw,1);for(let i=1;i<p.length;i++){
+        const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.y-a.y,den=dx*dx+dz*dz||1;
+        const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.y)*dz)/den)),px=a.x+dx*t,pz=a.y+dz*t,d=Math.hypot(x-px,z-pz);
+        if(d<bestRoad){bestRoad=d;heading=Math.atan2(dx,dz)}
+      }}
       const group=new THREE.Group(),mat=c=>new THREE.MeshLambertMaterial({color:c});
       const roof=mat(0xe7e7e0),red=mat(0xb72d2d),white=mat(0xf1eee6),dark=mat(0x39434a),glass=mat(0x76a5b3);
       const box=(w,h,d,px,py,pz,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(px,py,pz);o.castShadow=true;o.receiveShadow=true;group.add(o)};
@@ -1023,7 +1030,7 @@ function addHouseInstanceBatches(key, items) {
       for(const px of [-8,8])for(const pz of [-5,5])box(.48,5.2,.48,px,2.8,pz,white);
       for(const px of [-5,0,5]){box(.72,1.55,.7,px,1,0,red);box(.58,.48,.11,px,1.25,.38,glass);box(.3,.42,.12,px,1.25,.46,dark);box(.08,.75,.08,px+.46,.95,.22,dark)}
       box(8,3.2,5,0,1.7,-10,dark);box(7.5,2.3,.12,0,2,-7.43,glass);box(5,.7,.15,0,3.55,-7.42,red);
-      group.position.set(x,0,z);sc.add(group);structures.push({group,x,z});rendered++;
+      group.position.set(x,0,z);group.rotation.y=heading;sc.add(group);structures.push({group,x,z});rendered++;
     }
     return rendered;
   }
