@@ -148,6 +148,29 @@ function chain(list){
  routes.sort((a,b)=>length(b)-length(a));
  return routes[0]||[];
 }
+function chains(list){
+ const unused=list.filter(a=>Array.isArray(a)&&a.length>=4).map(a=>a.slice()),routes=[];
+ const same=(a,i,b,j)=>Math.hypot(a[i]-b[j],a[i+1]-b[j+1])<3;
+ while(unused.length){
+  let c=unused.shift(),changed=true;
+  while(changed){
+   changed=false;
+   for(let i=0;i<unused.length;i++){
+    const b=unused[i],ce=c.length-2,be=b.length-2;let merged=null;
+    if(same(c,ce,b,0))merged=c.concat(b.slice(2));
+    else if(same(c,ce,b,be)){const rev=[];for(let j=b.length-2;j>=0;j-=2)rev.push(b[j],b[j+1]);merged=c.concat(rev.slice(2))}
+    else if(same(c,0,b,be))merged=b.concat(c.slice(2));
+    else if(same(c,0,b,0)){const rev=[];for(let j=b.length-2;j>=0;j-=2)rev.push(b[j],b[j+1]);merged=rev.concat(c.slice(2))}
+    if(!merged)continue;
+    c=merged;unused.splice(i,1);changed=true;break;
+   }
+  }
+  routes.push(c);
+ }
+ const length=a=>{let n=0;for(let i=2;i<a.length;i+=2)n+=Math.hypot(a[i]-a[i-2],a[i+1]-a[i-1]);return n};
+ return routes.filter(a=>length(a)>150).sort((a,b)=>length(b)-length(a));
+}
+
 function actors(x,z){
  people=[];npc=[];animals=[];
  const near=data.r.filter(a=>a[0]>=5).map(a=>({w:a[0],...path(a.slice(1))})).filter(q=>q.L>60)
@@ -160,17 +183,20 @@ function actors(x,z){
  const meta=Array.isArray(data.featureMeta?.railways)?data.featureMeta.railways:[];
  const hasTypedGeometry=meta.some(item=>Array.isArray(item.geometry)&&item.geometry.length>=4);
  const metroTypes=new Set(['subway','light_rail','monorail','tram']);
- const metroParts=hasTypedGeometry?meta.filter(item=>metroTypes.has(item.railwayType)&&Array.isArray(item.geometry)).map(item=>item.geometry):[];
- const surfaceParts=hasTypedGeometry?meta.filter(item=>!metroTypes.has(item.railwayType)&&Array.isArray(item.geometry)).map(item=>item.geometry):(data.t||[]);
- const makeRun=(segments,isMetro)=>{
-  const points=chain(segments);if(points.length<4)return;
-  const route=path(points);if(route.L<100)return;
-  const cars=isMetro?[TPL.metro_rail.clone()]:[TPL.loco.clone(),...Array.from({length:5},()=>TPL.coach.clone())];
-  cars.forEach(car=>{car.visible=false;sc.add(car)});
-  trainRuns.push({route,cars,metro:isMetro,speed:isMetro?16:13,spacing:isMetro?0:18.3,phase:trainRuns.length*37});
+ const isMetroMeta=item=>item&&(item.mode==='metro'||item.isElevated||metroTypes.has(String(item.railwayType||'').toLowerCase()));
+ const metroParts=hasTypedGeometry?meta.filter(item=>isMetroMeta(item)&&Array.isArray(item.geometry)).map(item=>item.geometry):[];
+ const surfaceParts=hasTypedGeometry?meta.filter(item=>!isMetroMeta(item)&&Array.isArray(item.geometry)).map(item=>item.geometry):(data.t||[]);
+ const makeRuns=(segments,isMetro)=>{
+  const routes=chains(segments).slice(0,isMetro?4:6);
+  routes.forEach((points,index)=>{
+   const route=path(points);if(route.L<150)return;
+   const cars=isMetro?[TPL.metro_rail.clone()]:[TPL.loco.clone(),...Array.from({length:5},()=>TPL.coach.clone())];
+   cars.forEach(car=>{car.visible=false;sc.add(car)});
+   trainRuns.push({route,cars,metro:isMetro,speed:isMetro?16:13,spacing:isMetro?0:18.3,phase:(trainRuns.length+1)*37});
+  });
  };
- if(metroParts.length)makeRun(metroParts,true);
- if(surfaceParts.length)makeRun(surfaceParts,false);
+ if(metroParts.length)makeRuns(metroParts,true);
+ if(surfaceParts.length)makeRuns(surfaceParts,false);
  if(!hasTypedGeometry&&data.t.length){rail=path(chain(data.t));}
  if(trainRuns.length){train=trainRuns.flatMap(run=>run.cars)}
 }
