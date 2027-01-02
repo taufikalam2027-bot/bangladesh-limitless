@@ -183,7 +183,7 @@ function actors(x,z){
  const meta=Array.isArray(data.featureMeta?.railways)?data.featureMeta.railways:[];
  const hasTypedGeometry=meta.some(item=>Array.isArray(item.geometry)&&item.geometry.length>=4);
  const metroTypes=new Set(['subway','light_rail','monorail','tram']);
- const isMetroMeta=item=>item&&(item.mode==='metro'||item.isElevated||metroTypes.has(String(item.railwayType||'').toLowerCase()));
+ const isMetroMeta=item=>item&&(item.mode==='metro'||metroTypes.has(String(item.railwayType||'').toLowerCase()));
  const metroParts=hasTypedGeometry?meta.filter(item=>isMetroMeta(item)&&Array.isArray(item.geometry)).map(item=>item.geometry):[];
  const surfaceParts=hasTypedGeometry?meta.filter(item=>!isMetroMeta(item)&&Array.isArray(item.geometry)).map(item=>item.geometry):(data.t||[]);
  const makeRuns=(segments,isMetro)=>{
