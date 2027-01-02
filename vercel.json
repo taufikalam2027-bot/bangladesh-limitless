@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/real.html?map=dhaka"
+    }
+  ]
+}
