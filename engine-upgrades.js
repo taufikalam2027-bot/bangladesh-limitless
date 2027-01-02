@@ -935,7 +935,8 @@ function addHouseInstanceBatches(key, items) {
       }
       const tags=item&&item.tags&&typeof item.tags==="object"?item.tags:{};
       const name=String(item&&(item.name||item.label)||"রেলওয়ে স্টেশন");
-      const mode=tags.station==="subway"||tags.subway==="yes"||tags.railway==="subway"||/metro|mrt/i.test(name)?"metro":"rail";
+      const transitLabel=[name,tags.station,tags.subway,tags.railway,tags.network,tags.operator,tags.ref].join(" ");
+      const mode=tags.station==="subway"||tags.subway==="yes"||tags.railway==="subway"||/metro|mrt|mass transit|rapid transit/i.test(transitLabel)?"metro":"rail";
       return {x:Number(item&&item.x),z:Number(item&&(item.z!==undefined?item.z:item.y)),name,tags,mode,id:index};
     }).filter(item => Number.isFinite(item.x) && Number.isFinite(item.z));
   }
