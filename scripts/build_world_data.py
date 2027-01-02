@@ -218,14 +218,14 @@ class Features(osmium.SimpleHandler):
                     c=project_geom(l,lon0,lat0); xy=[v for p in c.coords for v in p]
                     if len(xy)<4: continue
                     w,src=width(t); m["r"].append([w,*xy])
-                    meta={**base,"roadType":t.get("highway"),"widthMeters":w,"widthSource":src,"lanes":valnum(t.get("lanes")),"surface":t.get("surface"),"bridge":t.get("bridge"),"tunnel":t.get("tunnel"),"layer":t.get("layer"),"geometry":xy}
+                    meta={**base,"roadType":t.get("highway"),"widthMeters":w,"widthSource":src,"lanes":valnum(t.get("lanes")),"surface":t.get("surface"),"bridge":t.get("bridge"),"isBridge":t.get("bridge") not in (None,"no","false","0"),"tunnel":t.get("tunnel"),"layer":valnum(t.get("layer")) or 0,"geometry":xy}
                     fm["roads"].append(meta)
                     if t.get("bridge") not in (None,"no"): fm["bridges"].append({**meta,"geometry":xy})
             elif k=="railway":
                 for l in lines(q):
                     c=project_geom(l,lon0,lat0); xy=[v for p in c.coords for v in p]
                     if len(xy)>=4:
-                        m["t"].append(xy); fm["railways"].append({**base,"railwayType":t.get("railway"),"electrified":t.get("electrified"),"gauge":t.get("gauge"),"usage":t.get("usage"),"layer":t.get("layer"),"geometry":xy})
+                        rail_name=" ".join(str(t.get(k,"")) for k in ("name","name:en","network","operator","ref")).lower(); metro=("mrt" in rail_name or "metro" in rail_name or t.get("station")=="subway" or t.get("subway")=="yes" or t.get("railway") in ("subway","light_rail","monorail")); m["t"].append(xy); fm["railways"].append({**base,"railwayType":t.get("railway"),"mode":"metro" if metro else "rail","isElevated":metro or (t.get("bridge") not in (None,"no","false","0")),"electrified":t.get("electrified"),"gauge":t.get("gauge"),"usage":t.get("usage"),"layer":valnum(t.get("layer")) or 0,"geometry":xy})
             elif k=="station":
                 px,pz=geom_point(q,lon0,lat0)
                 st={"x":px,"z":pz,"name":base["name"] or "Station","type":t.get("railway") or t.get("public_transport"),"tags":base["tags"]}
