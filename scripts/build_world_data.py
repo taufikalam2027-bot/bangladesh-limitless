@@ -218,14 +218,14 @@ class Features(osmium.SimpleHandler):
                     c=project_geom(l,lon0,lat0); xy=[v for p in c.coords for v in p]
                     if len(xy)<4: continue
                     w,src=width(t); m["r"].append([w,*xy])
-                    meta={**base,"roadType":t.get("highway"),"widthMeters":w,"widthSource":src,"lanes":valnum(t.get("lanes")),"surface":t.get("surface"),"bridge":t.get("bridge"),"tunnel":t.get("tunnel"),"layer":t.get("layer")}
+                    meta={**base,"roadType":t.get("highway"),"widthMeters":w,"widthSource":src,"lanes":valnum(t.get("lanes")),"surface":t.get("surface"),"bridge":t.get("bridge"),"tunnel":t.get("tunnel"),"layer":t.get("layer"),"geometry":xy}
                     fm["roads"].append(meta)
                     if t.get("bridge") not in (None,"no"): fm["bridges"].append({**meta,"geometry":xy})
             elif k=="railway":
                 for l in lines(q):
                     c=project_geom(l,lon0,lat0); xy=[v for p in c.coords for v in p]
                     if len(xy)>=4:
-                        m["t"].append(xy); fm["railways"].append({**base,"railwayType":t.get("railway"),"electrified":t.get("electrified"),"gauge":t.get("gauge"),"usage":t.get("usage"),"layer":t.get("layer")})
+                        m["t"].append(xy); fm["railways"].append({**base,"railwayType":t.get("railway"),"electrified":t.get("electrified"),"gauge":t.get("gauge"),"usage":t.get("usage"),"layer":t.get("layer"),"geometry":xy})
             elif k=="station":
                 px,pz=geom_point(q,lon0,lat0)
                 st={"x":px,"z":pz,"name":base["name"] or "Station","type":t.get("railway") or t.get("public_transport"),"tags":base["tags"]}
@@ -254,7 +254,7 @@ class Features(osmium.SimpleHandler):
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--pbf",required=True); ap.add_argument("--out",default="world")
+    ap.add_argument("--pbf",required=True); ap.add_argument("--out",default="world"); ap.add_argument("--district",choices=sorted(DISTRICTS),help="Build only one district while still reading verified district boundaries.")
     args=ap.parse_args()
     p=Path(args.pbf)
     if not p.exists(): raise SystemExit(f"Missing PBF: {p}")
@@ -266,7 +266,8 @@ def main():
     print(f"Boundary matches: {len(bh.items)}/64; missing={missing}",flush=True)
     if missing: raise SystemExit("Not all 64 district boundaries were matched; no partial world data will be published.")
     print("Extracting tagged OSM features...",flush=True)
-    fh=Features(bh.items); fh.apply_file(str(p),locations=True)
+    targets=bh.items if not args.district else {args.district:bh.items[args.district]}
+    fh=Features(targets); fh.apply_file(str(p),locations=True)
     out=Path(args.out); out.mkdir(parents=True,exist_ok=True)
     manifest={"schemaVersion":2,"source":"OpenStreetMap contributors","license":"ODbL-1.0","districts":{}}
     for slug,m in fh.out.items():
