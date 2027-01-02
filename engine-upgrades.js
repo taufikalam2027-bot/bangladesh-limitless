@@ -533,10 +533,6 @@ function installEngineUpgrades() {
       for (let i = 1; i < points.length; i++) length += points[i].distanceTo(points[i - 1]);
       const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, 0, p.y)), false, "centripetal", 0.45);
       const samples = curve.getPoints(Math.max(points.length * 2, Math.min(16000, Math.ceil(length / 2.1))));
-      if (elevated && typeof bridgeRoutes !== "undefined") {
-        const elevatedSamples = curve.getPoints(Math.max(2, Math.ceil(length / 24))).map(p => ({x:p.x,z:p.z,y:8.25}));
-        if (elevatedSamples.length > 1) bridgeRoutes.push({samples:elevatedSamples,width:6.8,kind:"metro"});
-      }
       let walked = 0;
       for (let i = 1; i < samples.length; i++) {
         const a = samples[i - 1], b = samples[i], segLength = Math.hypot(b.x-a.x,b.z-a.z);
@@ -713,7 +709,7 @@ function addHouseInstanceBatches(key, items) {
       if(Math.floor(walked/28)>Math.floor((walked-len)/28)&&midY>2.5&&pi+2<=piers.count){
         for(const side of [-1,1]){dummy.position.set(cx+nx*side*1.5,midY/2,cz+nz*side*1.5);dummy.rotation.set(0,yaw,0);dummy.scale.set(1.15,midY,1.15);dummy.updateMatrix();piers.setMatrixAt(pi++,dummy.matrix)}
       }
-      bridgeSamples.push({x:b.x,z:b.z,y:y1});di++;
+      bridgeSamples.push({x:b.x,z:b.z,y:y1+.38});di++;
     }
     deck.count=edgeA.count=edgeB.count=di;piers.count=pi;marks.count=mi;
     for(const mesh of [deck,edgeA,edgeB,piers,marks]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;if(mesh.count)group.add(mesh)}
